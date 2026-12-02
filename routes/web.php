@@ -715,7 +715,6 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 
 		Route::get('data', array('as' => 'admin.category.data', 'uses' => 'Admin\CategoryController@data'));
 		Route::get('set-order', array('as' => 'setorder.category', 'uses' => 'Admin\CategoryController@setorderlist'));
-		Route::post('setorderlist', array('as' => 'setorderlist/category', 'uses' => 'CategoryController@setOrder'));
 
 		Route::get('edit/{ID}', array('as' => 'update.category', 'uses' => 'Admin\CategoryController@create'));
 		Route::post('edit/{ID}', array('as' => 'updated.category', 'uses' => 'Admin\CategoryController@store'));
@@ -740,7 +739,6 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 		Route::get('data', array('as' => 'admin.header.data', 'uses' => 'Admin\HeaderAdminController@data'));
 		Route::get('subdata', array('as' => 'admin.header.subdata', 'uses' => 'Admin\HeaderAdminController@subdata'));
 		Route::get('set-order', array('as' => 'setorder.header', 'uses' => 'Admin\HeaderAdminController@setorderlist'));
-		Route::post('setorderlist', array('as' => 'setorderlist/headermenu', 'uses' => 'HeaderAdminController@setOrder'));
 		Route::get('edit/{ID}', array('as' => 'update.header', 'uses' => 'Admin\HeaderAdminController@create'));
 		Route::post('edit/{ID}', array('as' => 'updated.header', 'uses' => 'Admin\HeaderAdminController@store'));
 		Route::get('edit/sub/{parent_menu}/{ID}', array('as' => 'update.submenus', 'uses' => 'Admin\HeaderAdminController@createsubmenu'));
@@ -902,19 +900,6 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 		Route::get('show/{id}', array('as' => 'show/infobox', 'uses' => 'Admin\InfoboxController@view'));
 	});
 
-	//Media Routes
-
-	Route::group(array('prefix' => 'media'), function () {
-
-		Route::get('/', array('as' => 'admin.media', 'uses' => 'Admin\MediaUploadController@index'));
-		Route::post('/uploadhandlerPhoto', array('as' => 'admin.media.uploadhandlerPhoto', 'uses' => 'Admin\MediaUploadController@uploadhandlerPhoto'));
-		Route::post('/upload-new', array('as' => 'admin.media.post', 'uses' => 'Admin\MediaUploadController@upload_store'));
-		Route::get('/data', array('as' => 'admin.media.data', 'uses' => 'Admin\MediaUploadController@data'));
-		Route::get('{id}/confirm-delete', array('as' => 'confirm-delete/media', 'uses' => 'Admin\MediaUploadController@getModalDelete'));
-		Route::get('deleted-data/{id}', array('as' => 'delete/media', 'uses' => 'Admin\MediaUploadController@destroyrecord'));
-
-	});
-
 	//=============================== Qr Code Routes =================================//
 	Route::group(array('prefix' => 'qrcodes'), function () {
 		Route::get('/', array('as' => 'admin.qrcodes', 'uses' => 'Admin\QrCodeController@index'));
@@ -962,28 +947,6 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 		
 	});
 
-	//================================Promo Code==============================//
-	Route::group(array('prefix' => 'promocode'), function () {
-		Route::get('/', array('as' => 'promocode', 'uses' => 'Admin\PromoCodeController@index'));
-		Route::get('data', array('as' => 'admin.promocode.data', 'uses' => 'Admin\PromoCodeController@data'));
-		Route::get('create', array('as' => 'admin.promocode.create', 'uses' => 'Admin\PromoCodeController@create'));
-		Route::get('edit/{promo_id}', array('as' => 'admin.promoode.edit', 'uses' => 'Admin\PromoCodeController@create'));
-		Route::post('edit/{promo_id}', array('as' => 'admin.promocode.edit', 'uses' => 'Admin\PromoCodeController@store'));
-		Route::post('create', array('as' => 'admin.promocode.create', 'uses' => 'Admin\PromoCodeController@store'));
-		Route::get('deletedData', array('as' => 'admin.promocode.deletedData', 'uses' => 'Admin\PromoCodeController@deletedList'));
-		Route::get('view/{id}', array('as' => 'admin.promocode.view', 'uses' => 'Admin\PromoCodeController@view'));
-
-		//Delete
-		Route::get('{promo_id}/confirm-delete', array('as' => 'confirm-delete/promocode', 'uses' => 'Admin\PromoCodeController@getModalDelete'));
-		Route::get('deletedpromocode/{promo_id}', array('as' => 'delete/promocode', 'uses' => 'Admin\PromoCodeController@destroy'));
-		//Restore
-		Route::get('{promo_id}/confirm-restore', array('as' => 'confirm-restore/promocode', 'uses' => 'Admin\PromoCodeController@getModalRestore'));
-		Route::get('restorepromocode/{promo_id}', array('as' => 'restore/promocode', 'uses' => 'Admin\PromoCodeController@restoreDeletedPromoCode'));
-		//Permanent Delete
-		Route::get('{promo_id}/final-delete', array('as' => 'final-delete/promocode', 'uses' => 'Admin\PromoCodeController@getModalFinalDelete'));
-		Route::get('finaldeleted/{promo_id}', array('as' => 'finaldelete/promocode', 'uses' => 'Admin\PromoCodeController@permanentDelete'));
-
-	});
 #===================================Reward Product Claim Routes===========
 	Route::group(array('prefix' => 'reward-claims'), function () {
 		Route::get('/', array('as' => 'admin.reward-claims', 'uses' => 'Admin\RewardClaimController@index'));
