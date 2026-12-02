@@ -60,50 +60,39 @@ class UserController extends Controller
 
     public function approvecustomerdata(Request $request)
     {
-        // $data = app_modal::select(['users.*', 'dealers.dealer_name',DB::raw("DATE_FORMAT(tbl_users.created_at,'%d %M  %y') as add_date")]);
-        // $data =	$data->leftjoin('role_users', 'role_users.user_id', '=', 'users.id');
-        // $data =	$data->leftjoin('roles', 'roles.id', '=', 'role_users.role_id');
-        // $data =	$data->leftjoin('dealers', 'users.dealer_id', '=', 'dealers.user_id');
-        // $temp =		$data->where('roles.slug', 'user');
+        // Blocked customers have their own list.
+        $query = $this->customerList($request)
+            ->where('users.profile_status', 'Approve')
+            ->where('users.status', 'Active');
 
-        $data = app_modal::where('profile_status','=','Approve')->select(['users.*', 'dealers.dealer_name', DB::raw("DATE_FORMAT(tbl_users.created_at,'%d %M  %y') as add_date")]);
-        $data =	$data->leftjoin('role_users', 'role_users.user_id', '=', 'users.id');
-        $data =	$data->leftjoin('roles', 'roles.id', '=', 'role_users.role_id');
-        $data =	$data->leftjoin('dealers', 'users.dealer_id', '=', 'dealers.user_id');
-        $temp = $data->where('roles.slug', 'user');
-        if (!empty($request->user_type)) {
-            $temp = $temp->where('users.user_type', $request->user_type);
-        }
-        if (!empty($request->fullname)) {
-            $temp = $temp->where('users.full_name', 'like', '%' . $request->fullname . '%');
-        }
-        if (!empty($request->mobileno)) {
-            $temp = $temp->where('users.mobileno', $request->mobileno);
-        }
-        $temp = $temp->orderBy('id', 'desc');
-        $data = $temp->get();
+        return $this->customerTable($query);
+    }
 
-        return Datatables::of($data)
-        ->addColumn('actions', '<div class="btn-group">
-            <a title="View" class="btn btn-success" href="{{ route("user.approve_customer_view",$id) }}" data-toggle="modal" data-target="#modal-email"><i class="fa fa-eye"></i></a>
-            <a class="btn btn-primary" href="{{ route("admin.user.edit",$id)}}" title="Edit"><i class="fa fa-edit"></i> </a>
-            <a data-original-title="Delete Record"   class="btn btn-danger enable-tooltip" href="{{ route("confirm-delete/admin_user",$id) }}" data-toggle="modal" data-target="#modal-regular"><i class="fa fa-trash"></i></a>
-            <a title="Reward Points" class="btn btn-success" href="{{ route("user.rewards",[$id,"All"]) }}" ><i class="fa fa-wallet"></i>Reward Points</a>
-			@if($profile_status=="Approve")
-			<a title="Pending" class="btn btn-success" href="{{route("confirm.approve.pending",[$id])}}" data-toggle="modal" data-target="#modal-regular"><i class="fa fa-check"></i></a>
-			@else
-			<a title="Approve" class="btn btn-warning" href="{{route("confirm.approve.pending",[$id])}}" data-toggle="modal" data-target="#modal-regular"><i class="fa fa-check"></i></a>
-			@endif
-            @if($status == "Active")
-            <a title="Block" data-original-title="Block"   class="btn btn-danger enable-tooltip butt_change" href="{{ route("confirm.approve.status",[$id]) }}" data-toggle="modal" data-target="#modal-regular"><i class="fa fa-lock  "></i></a>
-            @else
-            <a title="UnBlock" data-original-title="UnBlock"   class="btn btn-info enable-tooltip" href="{{ route("confirm.approve.status",[$id]) }}" data-toggle="modal" data-target="#modal-regular"><i class="fa fa-unlock"></i></a>
-            @endif
-			</div>
-			</div>
-        ')
-        ->rawColumns(['actions'])
-        ->make(true);
+    public function block_customer()
+    {
+        $approved_customers = 'Blocked Customers';
+        $PARENT_ID = 1;
+        $route_data = route('admin.user.blockcustomerdata');
+        return view('admin.' . $this->folder_name . '.approve_customer', compact('PARENT_ID', 'approved_customers', 'route_data'));
+    }
+
+    public function blockcustomerdata(Request $request)
+    {
+        return $this->customerTable($this->customerList($request)->where('users.status', 'Inactive'));
+    }
+
+    private function customerTable($query)
+    {
+        return Datatables::of($query->orderBy('users.id', 'desc')->get())
+            ->addColumn('actions', function ($user) {
+                return view('admin.user._customer_actions', [
+                    'id'             => $user->id,
+                    'status'         => $user->status,
+                    'profile_status' => $user->profile_status,
+                ])->render();
+            })
+            ->rawColumns(['actions'])
+            ->make(true);
     }
 
     public function approve_customer_view($ID)
@@ -728,7 +717,7 @@ class UserController extends Controller
     public function show($ID)
     {
         $manager_name = $this->manager_name;
-        $user = app_modal::select('*', DB::raw("DATE_FORMAT(created_at,'%d %M  %Y') as add_date"), DB::raw("DATE_FORMAT(updated_at,'%d %M  %Y') as update_date"))->where('id', $ID)->first();
+        $user = app_modal::withTrashed()->select('*', DB::raw("DATE_FORMAT(created_at,'%d %M  %Y') as add_date"), DB::raw("DATE_FORMAT(updated_at,'%d %M  %Y') as update_date"))->where('id', $ID)->first();
         
         
         if (isset($user->dealer_id) && ($user->dealer_id)!='') {
@@ -900,11 +889,13 @@ class UserController extends Controller
         } else {
             if ($user->profile_status=='Approve') {
                 $type           ='Pending';
+                $question       = 'Move ' . $user->full_name . ' back to Pending Customers?';
             } else {
                 $type           ='Approve';
             }
             $confirm_route  = route('approve-pending', ['id' => $id]);
-            return View('admin/layouts/status_modal_confirmation', compact('error', 'model', 'confirm_route', 'type'));
+            $question = $question ?? null;
+            return View('admin/layouts/status_modal_confirmation', compact('error', 'model', 'confirm_route', 'type', 'question'));
         }
     }
 
@@ -1028,12 +1019,14 @@ class UserController extends Controller
         } else {
             if ($user->status == "Active") {
                 $type='Block';
+                $question = 'Block ' . $user->full_name . '? They will not be able to use the app until unblocked.';
             }
             else{
                 $type='UnBlock';
+                $question = 'Unblock ' . $user->full_name . '? They will be able to use the app again.';
             }
             $confirm_route  = route('approve-status', ['id' => $id]);
-            return View('admin/layouts/status_modal_confirmation', compact('error', 'model', 'confirm_route', 'type'));
+            return View('admin/layouts/status_modal_confirmation', compact('error', 'model', 'confirm_route', 'type', 'question'));
         }
     }
 
@@ -1068,12 +1061,13 @@ class UserController extends Controller
         }
 
         $output = SendMessage::getSendMessage($type, $id);
-        $message = "User ".$type1." Successfully";
+        $message = $type1 == 'Active' ? 'Customer unblocked' : 'Customer blocked';
         $notification = array(
             'message' => $message,
             'alert-type' => 'success',
         );
-        return redirect('cpmin/user/approved-customers')->with($notification);
+        // Back to the list the button was pressed on.
+        return redirect()->back()->with($notification);
     }
 
     public function getRewardModalDelete($id = null)
@@ -1186,18 +1180,53 @@ class UserController extends Controller
         return redirect($this->manager_url)->with('success', $success);
     }
     
-    public function trashedUsers()
+    public function trashedUsers(Request $request)
     {
-        //echo "done";die;
-        $trashedUser = app_modal::select('users.*')
-        // ->join('role_users', 'role_users.user_id', '=', 'users.id')
-        // ->join('roles', 'roles.id', '=', 'role_users.role_id')
-        // ->where('roles.name', 'User')
-        ->onlyTrashed()
-        ->get();
-        // dd($trashedUser);
-        $PARENT_ID = 51;
-        return view('admin.user.deleted-user-list', compact('PARENT_ID', 'trashedUser'));
+        $query = $this->customerList($request)->onlyTrashed();
+        if ($request->filled('deleted_from')) {
+            $query->whereDate('users.deleted_at', '>=', $request->deleted_from);
+        }
+        if ($request->filled('deleted_to')) {
+            $query->whereDate('users.deleted_at', '<=', $request->deleted_to);
+        }
+        $customers = $query->orderBy('users.deleted_at', 'desc')->get();
+        $dealers = Dealer::orderBy('dealer_name')->get();
+        $PARENT_ID = 1;
+
+        return view('admin.user.deleted-user-list', compact('PARENT_ID', 'customers', 'dealers'));
+    }
+
+    public function getModalRestore($id)
+    {
+        $user = app_modal::onlyTrashed()->findOrFail($id);
+        $model = 'User';
+        $type = 'Restore';
+        $error = $this->restoreProblem($user);
+        $question = 'Restore ' . ($user->full_name ?: $user->mobileno) . '? Their account and points will be available again.';
+        $confirm_route = route('restore/user', ['id' => $id]);
+
+        return View('admin/layouts/status_modal_confirmation', compact('error', 'model', 'confirm_route', 'type', 'question'));
+    }
+
+    public function restore($id)
+    {
+        $user = app_modal::onlyTrashed()->findOrFail($id);
+        if ($problem = $this->restoreProblem($user)) {
+            return redirect()->route('users-trash')->with(['message' => $problem, 'alert-type' => 'error']);
+        }
+        $user->restore();
+
+        return redirect()->route('users-trash')->with(['message' => 'Customer restored', 'alert-type' => 'success']);
+    }
+
+    /** Two accounts with one mobile number would break sign-in. */
+    private function restoreProblem($user)
+    {
+        if ($user->mobileno && app_modal::where('mobileno', $user->mobileno)->exists()) {
+            return 'Cannot restore: another account now uses the mobile number ' . e($user->mobileno) . '.';
+        }
+
+        return null;
     }
 
     public function getModalPermanentDelete($id = null)

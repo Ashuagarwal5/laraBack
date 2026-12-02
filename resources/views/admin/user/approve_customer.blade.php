@@ -10,6 +10,12 @@
     <link href="{{ asset('assets/css/pages/tables.css') }}" rel="stylesheet" type="text/css" />
     <link rel="stylesheet" type="text/css" href="{{ asset('assets/admin/css/toastr.css') }}">
     <link href="{{ asset('assets/vendors/bootstrapvalidator/css/bootstrapValidator.min.css') }}" rel="stylesheet" />
+    <style>
+        .customer-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+        .customer-actions .btn { min-width: 34px; height: 32px; padding: 5px 10px; border-radius: 4px; }
+        .customer-actions .customer-block { color: #c9302c; border-color: #d9534f; }
+        #table_news td { vertical-align: middle; }
+    </style>
 @stop
 @section('content')
     <section class="content-header">
@@ -114,7 +120,7 @@
             set_table(fullname, mobileno, user_type);
 
             function set_table(fullname, mobileno, user_type) {
-                var route = "{{ route('admin.user.approvecustomerdata') }}?fullname=" + fullname + "&mobileno=" +
+                var route = "{{ $route_data }}?fullname=" + fullname + "&mobileno=" +
                     mobileno + "&user_type=" + user_type;
                 var table = $('#table_news').DataTable({
                     "select": {
@@ -164,12 +170,7 @@
                             orderable: false,
                             searchable: true
                         }
-                    ],
-                    "fnRowCallback": function(nRow, aData, iDisplayIndex, iDisplayIndexFull) {
-                        if (aData['status'] == "Inactive") {
-                            $('td', nRow).css('background-color', '#fb5757');
-                        }
-                        }
+                    ]
                 });
                 table.on('draw', function() {
                     $('.livicon').each(function() {

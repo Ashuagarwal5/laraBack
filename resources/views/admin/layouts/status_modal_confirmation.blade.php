@@ -7,7 +7,7 @@
         @if($error)
         <div>{!! $error !!}</div>
     @else
-       Are you sure want to {{$type}} this Record?
+       {{ $question ?? 'Are you sure want to ' . $type . ' this Record?' }}
     @endif
  
 </div>

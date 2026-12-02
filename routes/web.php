@@ -404,14 +404,13 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 		Route::get('reject-customers-data', array('as' => 'admin.user.rejectcustomerdata', 'uses' => 'Admin\UserController@rejectcustomerdata'));
 		Route::get('view-reject-customers/{id}', array('as' => 'user.reject_customer_view', 'uses' => 'Admin\UserController@reject_customer_view'));
 
-		Route::get('/status-customers', array('as' => 'admin.status_customer', 'uses' => 'Admin\UserController@status_customer'));
-		Route::get('status-customers-data', array('as' => 'admin.user.statuscustomerdata', 'uses' => 'Admin\UserController@statuscustomerdata'));
-		Route::get('view-status-customers/{id}', array('as' => 'user.status_customer_view', 'uses' => 'Admin\UserController@status_customer_view'));
+		Route::get('/block-customers', array('as' => 'admin.block_customer', 'uses' => 'Admin\UserController@block_customer'));
+		Route::get('block-customers-data', array('as' => 'admin.user.blockcustomerdata', 'uses' => 'Admin\UserController@blockcustomerdata'));
 
 		Route::get('data', array('as' => 'admin.user.data', 'uses' => 'Admin\UserController@data'));
 		Route::get('create', array('as' => 'create.user', 'uses' => 'Admin\UserController@create'));
 		Route::post('create', array('as' => 'user.store', 'uses' => 'Admin\UserController@store'));
-		Route::get('/users-trash', array('as' => 'users-trash', 'uses' => 'Admin\UserController@trashedUsers'));
+		Route::get('/deleted-customers', array('as' => 'users-trash', 'uses' => 'Admin\UserController@trashedUsers'));
 		Route::get('edit/{mng_id}', array('as' => 'admin.user.edit', 'uses' => 'Admin\UserController@create'));
 		Route::post('edit/{bcat_id}', array('as' => 'admin.user.edit', 'uses' => 'Admin\UserController@store'));
 		Route::get('show/{id}', array('as' => 'user.show', 'uses' => 'Admin\UserController@show'));
