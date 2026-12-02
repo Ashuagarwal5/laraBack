@@ -43,7 +43,7 @@
             <h4 class="panel-title pull-left"> <i class="livicon" data-name="list" data-size="20" data-loop="true" data-c="#fff" data-hc="white"></i>
                 All {{ $manager_name }} List
             </h4>
-           <!--  <a href="" class="btn btn-danger pull-right export_button">Export Data</a> -->
+           <a href="{{ route('export.redeem.data') }}" class="btn btn-default pull-right export_button"><span class="glyphicon glyphicon-download-alt"></span> Export Data</a>
         </div>
         <div class="panel-body">
             <div class="table-responsive">

@@ -3,7 +3,7 @@
 use App\Http\Requests\TaskRequest;
 use App\Task;
 use Illuminate\Http\Request;
-use Sentinel;
+use Cartalyst\Sentinel\Native\Facades\Sentinel;
 
 class TaskController extends Controller
 {
@@ -36,11 +36,8 @@ class TaskController extends Controller
      */
     public function update(Task $task, Request $request)
     {
-		//$input=$request->all();
-		//Task::where('id',$task)->update(['task_description'=>$input['task_description']]);
-		
-        $request->merge(['user_id' => Sentinel::getUser()->id]);
-        $task->update($request->except('_method', '_token'));
+        // only these two fields can be changed from the dashboard
+        $task->update($request->only('task_description', 'finished'));
     }
 
     /**

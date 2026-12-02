@@ -42,19 +42,35 @@ class NotificationController extends Controller{
 	}
 	public function data()
 	{
-		$data =app_modal::select('notifications.*','users.full_name as user_name')
-		->leftJoin('users','users.id','notifications.user_id')
-		->orderBy('notifications.id', 'desc')->get();
+		$data = app_modal::select('notifications.*','users.full_name as user_name')
+		->leftJoin('users','users.id','notifications.user_id');
+
+		// Newest first, unless the table asks for another order.
+		if (empty(request('order'))) {
+			$data->orderBy('notifications.id', 'desc');
+		}
+
+		$notifications = DB::getTablePrefix().'notifications';
+		$users = DB::getTablePrefix().'users';
+
 		return Datatables::of($data)
-		->addColumn('actions', '<div class="btn-group">
-			<a class="btn btn-primary" href="{{URL::to("cpmin/notifications/edit/$id")}}" title="Edit"><i class="fa fa-edit"></i> </a>
-			<a class="btn btn-danger" data-toggle="modal" data-target="#modal-regular" href="{{URL::to("cpmin/notifications/$id/confirm-delete")}}" title="Delete"><i class="fa fa-trash"></i> </a>
-			</div>
-			')
-		->rawColumns(['actions'])
+		// India time. Left alone, the date would be sent as UTC.
+		->editColumn('created_at', function ($row) {
+			return $row->created_at ? $row->created_at->timezone('Asia/Kolkata')->format('d M Y, h:i A') : '-';
+		})
+		->filterColumn('user_name', function ($query, $keyword) {
+			$query->where('users.full_name', 'like', '%'.$keyword.'%');
+		})
+		// A date can be searched as it is shown.
+		->filterColumn('created_at', function ($query, $keyword) use ($notifications) {
+			$query->whereRaw("DATE_FORMAT($notifications.created_at, '%d %b %Y, %h:%i %p') like ?", array('%'.$keyword.'%'));
+		})
+		->orderColumn('id', "$notifications.id $1")
+		->orderColumn('user_name', "$users.full_name $1")
+		->orderColumn('created_at', "$notifications.created_at $1, $notifications.id $1")
 		->make(true);
 	}
-	public function create($id=null)
+	public function create()
 	{
 		$manager_name  = $this->manager_name;
 		$PARENT_ID     = 121;
@@ -63,26 +79,12 @@ class NotificationController extends Controller{
 		$manager_url=$this->manager_url;
 		$folder_name    = 'Change Status';
 		$all_roles=Roles::select('id','name','slug')->where('id','!=',2)->where('id','!=',3)->get();
-		$data=app_modal::select('*')->where('id',$id)->first();
+		$data=null;
 		// $users=User::select('id','full_name')->where('user_type','user')->where('verification_status','Approve')->get();
 		$users=User::select('role_users.user_id','role_users.role_id','users.id','users.full_name')->join('role_users','role_users.user_id','users.id')->join('roles','roles.id','role_users.role_id')->where('users.deleted_at',null)->where('roles.slug','user')->get();
 		return view('admin.'.$this->folder_name.'.create',compact('data','PARENT_ID','folder_name','manager_name','route_create','users','route_data','all_roles','manager_url'));
 	}
-	public function getModalDelete($id = null)
-	{
-		$model = 'Notification';
-		$confirm_route = $error = null;
-		$confirm_route = route('delete.notifications', ['id' => $id]);
-		return View('admin/layouts/delete_modal_confirmation', compact('error', 'model', 'confirm_route'));
-	}
-	public function destroy($id)
-	{
-		$data = app_modal::where('id',$id)->delete();
-		$success ="Notification Deleted Successfully.";
-		$route = route('admin.notifications');
-		return Redirect($route)->with('success', $success);
-	}
-	public function store(Request $request,$id=null)
+	public function store(Request $request)
 	{
 		$input=Input::all();
 		// echo "<pre>";print_r($input);die;
@@ -109,21 +111,8 @@ class NotificationController extends Controller{
 		if ($validator->fails()) {
 			return response()->json(['errorArray'=>$validator->errors(),'error_msg'=>$errorMsg,'slideToTop'=>'yes']);
 		}
-		$records= app_modal::Select('id','image')->where('id',$id)->first();   
-		if($id == null){
-			$data = new Notification;
-			if ($request->user_id == null) {
-				$data->user_id = 0;
-			}
-			else {
-				$data->user_id = $request->user_id;
-			}
-
-		}
-		else{
-			$data = Notification::where('id',$id)->first();
-
-		}
+		$data = new Notification;
+		$data->user_id = $request->user_id == null ? 0 : $request->user_id;
 		if ($request->image != null) {
 			if ($file = $request->file('image')){
 				$fileName = $file->getClientOriginalName();
@@ -132,10 +121,6 @@ class NotificationController extends Controller{
 				$safeName = Str::random(10) . '.' . $extension;
 				Storage::disk('uploads')->putFileAs($folderName, $file,$safeName);
 				$data->image = $safeName;
-			}
-			else
-			{
-				$data->image = $records->image;
 			}
 		}
 		
@@ -149,10 +134,7 @@ class NotificationController extends Controller{
 		
 		// $data=app_modal::updateOrCreate(['id' => $id],$input);
 
-		if($id!=NULL)
-			$messgae= $this->manager_name." Updated Successfully";
-		else
-			$messgae= $this->manager_name." Created Successfully";
+		$messgae= $this->manager_name." Created Successfully";
 
 		$output['status'] = 'success';
 		$output['success_msg'] = $messgae;

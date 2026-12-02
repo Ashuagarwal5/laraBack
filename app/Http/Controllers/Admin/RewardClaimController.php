@@ -25,8 +25,8 @@ class RewardClaimController extends CodespurController
     | Listing screens - one per stage of the fulfilment chain
     |
     | Pending -> Approved -> Dispatched (to dealer) -> Delivered (to carpenter)
-    | with Rejected available until the product leaves for the dealer.
-    |--------------------------------------------------------------------------
+    | A dispatched claim stays on the Approved list until it is delivered, and a
+    | claim can be rejected at any stage before that.
     */
 
     public function index()
@@ -37,11 +37,6 @@ class RewardClaimController extends CodespurController
     public function approvedList()
     {
         return $this->listScreen('Approved', 'Approved Claims');
-    }
-
-    public function dispatchedList()
-    {
-        return $this->listScreen('Dispatched', 'Sent To Dealer');
     }
 
     public function deliveredList()
@@ -66,21 +61,23 @@ class RewardClaimController extends CodespurController
     {
         $prefix = DB::getTablePrefix();
 
-        # Scoped to the list's own status ("Approved" on the Approved list,
-        # "Dispatched" on the Sent To Dealer list, ...) so the figure actually
+        # Scoped to the list's own stages, so the figure actually
         # differs page to page - an unscoped lifetime total looked identical
         # (and so broken) everywhere the same carpenter had several claims.
         $validStatuses = array('Pending', 'Approved', 'Dispatched', 'Delivered', 'Rejected');
-        $statusForTotals = in_array($status, $validStatuses) ? $status : 'Pending';
+        $status = in_array($status, $validStatuses) ? $status : 'Pending';
+        # The Approved list keeps a claim until it is delivered.
+        $stages = $status === 'Approved' ? array('Approved', 'Dispatched') : array($status);
+        $stagesForTotals = "'".implode("','", $stages)."'";
 
         $claimedUnits = "(SELECT COALESCE(SUM(c2.quantity), 0) FROM {$prefix}reward_claims c2
             WHERE c2.user_id = {$prefix}reward_claims.user_id
-              AND c2.status = '{$statusForTotals}'
+              AND c2.status IN ({$stagesForTotals})
               AND c2.deleted_at IS NULL) as user_claimed_units";
 
         $claimedOrders = "(SELECT COUNT(*) FROM {$prefix}reward_claims c3
             WHERE c3.user_id = {$prefix}reward_claims.user_id
-              AND c3.status = '{$statusForTotals}'
+              AND c3.status IN ({$stagesForTotals})
               AND c3.deleted_at IS NULL) as user_claimed_orders";
 
         # How many products came in on the same submission, so the admin can tell a
@@ -100,23 +97,31 @@ class RewardClaimController extends CodespurController
                 DB::raw($groupSize, false),
                 DB::raw("DATE_FORMAT(tbl_reward_claims.created_at, '%d %M %Y') as add_date")
             )
-            ->where('reward_claims.status', $status);
+            ->whereIn('reward_claims.status', $stages);
 
-        $actions = '<a class="btn btn-info btn-xs" data-toggle="modal" data-target="#modal-regular" title="View Claim" href="{{ route("admin.reward-claims.view", ["id" => $id]) }}"><i class="fa fa-eye"></i></a> ';
+        # Which buttons a row gets depends on the stage that claim is at.
+        $actions = function ($claim) {
+            $button = function ($route, $style, $icon, $title) use ($claim) {
+                return '<a class="btn btn-'.$style.' btn-xs" data-toggle="modal" data-target="#modal-regular" title="'.$title.'" href="'
+                    .e(route($route, ['id' => $claim->id])).'"><i class="fa fa-'.$icon.'"></i></a>';
+            };
 
-        if ($status == 'Pending') {
-            $actions .= '<a class="btn btn-success btn-xs" data-toggle="modal" data-target="#modal-regular" title="Approve Claim" href="{{ route("admin.reward-claims.approve.modal", ["id" => $id]) }}"><i class="fa fa-check"></i></a> ';
-            $actions .= '<a class="btn btn-danger btn-xs" data-toggle="modal" data-target="#modal-regular" title="Reject Claim" href="{{ route("admin.reward-claims.reject.modal", ["id" => $id]) }}"><i class="fa fa-ban"></i></a>';
-        } elseif ($status == 'Approved') {
-            # No reject here - the pickup code is already generated and may
-            # already be in the carpenter's hands by this point.
-            $actions .= '<a class="btn btn-primary btn-xs" data-toggle="modal" data-target="#modal-regular" title="Send To Dealer" href="{{ route("admin.reward-claims.dispatch.modal", ["id" => $id]) }}"><i class="fa fa-truck"></i></a>';
-        }
-        # No manual "Mark Delivered" action - delivery is now only confirmed
-        # by the dealer verifying the carpenter's pickup code over WhatsApp
-        # (see WhatsappBotService), so the admin panel can't fake a handover
-        # that never actually happened.
+            $buttons = [$button('admin.reward-claims.view', 'info', 'eye', 'View Claim')];
+            if ($claim->status == 'Pending') {
+                $buttons[] = $button('admin.reward-claims.approve.modal', 'success', 'check', 'Approve Claim');
+            }
+            if ($claim->status == 'Approved') {
+                $buttons[] = $button('admin.reward-claims.dispatch.modal', 'primary', 'truck', 'Send To Dealer');
+            }
+            if (in_array($claim->status, RewardClaim::REJECTABLE)) {
+                $buttons[] = $button('admin.reward-claims.reject.modal', 'danger', 'ban', 'Reject Claim');
+            }
 
+            return implode(' ', $buttons);
+        };
+        # No manual "Mark Delivered" action - delivery is only confirmed by the
+        # dealer verifying the carpenter's pickup code over WhatsApp (see
+        # WhatsappBotService), so the admin panel can't fake a handover.
         return Datatables::of($data)
             ->addIndexColumn()
             ->editColumn('quantity', function ($claim) {
@@ -134,7 +139,12 @@ class RewardClaimController extends CodespurController
                 return (int) $claim->user_claimed_units.' item(s) / '.(int) $claim->user_claimed_orders.' claim(s)';
             })
             ->addColumn('actions', $actions)
-            ->rawColumns(['actions', 'product_name'])
+            ->editColumn('status', function ($claim) {
+                $colours = ['Pending' => 'warning', 'Approved' => 'success', 'Dispatched' => 'primary', 'Delivered' => 'info', 'Rejected' => 'danger'];
+
+                return '<span class="label label-'.($colours[$claim->status] ?? 'default').'">'.e($claim->status).'</span>';
+            })
+            ->rawColumns(['actions', 'product_name', 'status'])
             ->make(true);
     }
 
@@ -224,7 +234,7 @@ class RewardClaimController extends CodespurController
     public function dispatchModal($id)
     {
         $claim = RewardClaim::find($id);
-        $error = empty($claim) ? 'Data Not Found' : null;
+        $error = empty($claim) ? 'Data Not Found' : ($claim->status != 'Approved' ? 'Only an approved claim can be sent to the dealer.' : null);
         $confirm_route = route('admin.reward-claims.dispatch', ['id' => $id]);
 
         return View('admin.reward-claims.dispatch_modal', compact('error', 'claim', 'confirm_route'));
@@ -242,8 +252,8 @@ class RewardClaimController extends CodespurController
         }
 
         $rules = [
-            'courier_name'    => 'required|max:255',
-            'tracking_number' => 'required|max:255',
+            'courier_name'    => 'nullable|max:255',
+            'tracking_number' => 'nullable|max:255',
             'admin_remark'    => 'nullable|max:1000',
         ];
 
@@ -256,19 +266,28 @@ class RewardClaimController extends CodespurController
             ]);
         }
 
-        $claim->status             = 'Dispatched';
-        $claim->courier_name       = $request->courier_name;
-        $claim->tracking_number    = $request->tracking_number;
-        $claim->dispatched_at      = date('Y-m-d H:i:s');
-        # The pickup code is only meaningful once the product is actually at
-        # the dealer, so it is generated here rather than on approval.
-        $claim->redemption_code    = RewardClaim::generateRedemptionCode();
-        $claim->code_generated_at  = date('Y-m-d H:i:s');
+        $changes = [
+            'status'            => 'Dispatched',
+            'courier_name'      => $request->courier_name,
+            'tracking_number'   => $request->tracking_number,
+            'dispatched_at'     => date('Y-m-d H:i:s'),
+            # The pickup code is only meaningful once the product is actually at
+            # the dealer, so it is generated here rather than on approval.
+            'redemption_code'   => RewardClaim::generateRedemptionCode(),
+            'code_generated_at' => date('Y-m-d H:i:s'),
+        ];
         if ($request->filled('admin_remark')) {
-            $claim->admin_remark = $request->admin_remark;
+            $changes['admin_remark'] = $request->admin_remark;
         }
-        $claim->save();
-
+        # Only if it is still approved: it may have been rejected meanwhile.
+        if (!RewardClaim::where('id', $claim->id)->where('status', 'Approved')->update($changes)) {
+            return response()->json([
+                'status'     => 'error',
+                'error_msg'  => 'This claim has changed. Reload the page.',
+                'slideToTop' => true,
+            ]);
+        }
+        $claim->forceFill($changes)->syncOriginal();
         #====Tell the carpenter the product is waiting at the dealer=========#
         SendMessage::getSendMessage('Redemption Processing', $claim->user_id, $claim->points_spent, 'user', ['claim' => $claim]);
 
@@ -278,7 +297,7 @@ class RewardClaimController extends CodespurController
             'success'     => true,
             'slideToTop'  => true,
             'success_msg' => 'Claim marked as sent to '.$claim->dealer_name.'.',
-            'url'         => route('admin.reward-claims.dispatched.list'),
+            'url'         => route('admin.reward-claims.approved.list'),
         ]);
     }
 
@@ -299,7 +318,7 @@ class RewardClaimController extends CodespurController
     public function rejectModal($id)
     {
         $claim = RewardClaim::find($id);
-        $error = empty($claim) ? 'Data Not Found' : null;
+        $error = empty($claim) ? 'Data Not Found' : (!in_array($claim->status, RewardClaim::REJECTABLE) ? 'This claim can no longer be rejected.' : null);
         $confirm_route = route('admin.reward-claims.reject', ['id' => $id]);
 
         $allowPointRefund = WebsiteSetting::where('id', 1)->first()->refund_points_redeem_cancelled;
@@ -310,16 +329,13 @@ class RewardClaimController extends CodespurController
     public function reject(Request $request, $id)
     {
         $claim = RewardClaim::find($id);
-        # Approved is no longer rejectable from here - the pickup code is
-        # already generated and may already be with the carpenter.
-        if (empty($claim) || $claim->status != 'Pending') {
+        if (empty($claim) || !in_array($claim->status, RewardClaim::REJECTABLE)) {
             return response()->json([
                 'status'     => 'error',
                 'error_msg'  => 'This is not a valid action.',
                 'slideToTop' => true,
             ]);
         }
-
         $validator = Validator::make($request->all(), ['admin_remark' => 'required|max:1000']);
         if ($validator->fails()) {
             return response()->json([
@@ -329,9 +345,17 @@ class RewardClaimController extends CodespurController
             ]);
         }
 
-        $claim->status       = 'Rejected';
-        $claim->admin_remark = $request->admin_remark;
-        $claim->save();
+        # One query changes the stage, so a second click, or the dealer confirming
+        # delivery at the same moment, cannot return the points a second time.
+        $changes = ['status' => 'Rejected', 'admin_remark' => $request->admin_remark];
+        if (!RewardClaim::where('id', $claim->id)->whereIn('status', RewardClaim::REJECTABLE)->update($changes)) {
+            return response()->json([
+                'status'     => 'error',
+                'error_msg'  => 'This claim has changed. Reload the page.',
+                'slideToTop' => true,
+            ]);
+        }
+        $claim->forceFill($changes)->syncOriginal();
 
         #====Put the stock back when the product tracks it=============#
         if ($claim->reward_product_id) {

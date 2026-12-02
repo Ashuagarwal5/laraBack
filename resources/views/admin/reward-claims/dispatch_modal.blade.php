@@ -17,11 +17,11 @@
             <tr><th>Ship To</th><td>{{ $claim->dealer_address }} {{ $claim->dealer_city }} {{ $claim->dealer_pincode }}</td></tr>
         </table>
         <div class="form-group">
-            <label>Courier Name *</label>
+            <label>Courier Name <small class="text-muted">(optional)</small></label>
             <input type="text" class="form-control input-sm" name="courier_name" placeholder="e.g. DTDC" autocomplete="off">
         </div>
         <div class="form-group">
-            <label>Tracking / Docket Number *</label>
+            <label>Tracking / Docket Number <small class="text-muted">(optional)</small></label>
             <input type="text" class="form-control input-sm" name="tracking_number" placeholder="Enter tracking number" autocomplete="off">
         </div>
         <div class="form-group">

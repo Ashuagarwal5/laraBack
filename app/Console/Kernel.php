@@ -17,6 +17,7 @@ class Kernel extends ConsoleKernel
         Commands\NotificationCron::class,
         Commands\LinkUploads::class,
         Commands\PushTest::class,
+        Commands\ResetDefaultCustomerPasswords::class,
     ];
 
     /**

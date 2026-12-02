@@ -44,7 +44,7 @@ Point Transaction Manager::CRM
             <h4 class="panel-title pull-left"> <i class="livicon" data-name="list" data-size="20" data-loop="true" data-c="#fff" data-hc="white"></i>
                 Point Transaction List
             </h4>
-           <!-- <a href="{{ route('export.wallet-transaction') }}" class="btn btn-danger pull-right export_btn" title="">Export Data</a> -->
+           <a href="{{ route('export.wallet-transaction') }}" class="btn btn-default pull-right export_btn"><span class="glyphicon glyphicon-download-alt"></span> Export Data</a>
         </div>
         <div class="panel-body">
         <form id="filter_form" method="get">
@@ -103,6 +103,7 @@ Point Transaction Manager::CRM
 
                                 <option value="Earn">Earn</option>
                                 <option value="Redeem">Redeem</option>
+                                <option value="Revoke">Revoke</option>
                              
                             </select>
                            <span class="input-group-addon">
@@ -148,6 +149,7 @@ Point Transaction Manager::CRM
                <th>Sr. No.</th>
                <th>Customer Name</th>
                <th>QR Value</th>
+               <th>Product Type</th>
                <th >Reward Points</th>
                <!--<th >Balance Points</th>-->
                <th >Transaction Type</th>
@@ -311,8 +313,10 @@ set_table(user,trasanction_type,payment_mode,trasanction_to,trasanction_from,cou
 function set_table(user,trasanction_type,payment_mode,trasanction_to,trasanction_from,coupon_no,qr_value)
 {
     // var routes= "{{ route('admin.wallet-transaction.data') }}";
-    var routes= "{{ route('admin.wallet-transaction.data') }}?user="+user+"&trasanction_type="+trasanction_type+"&payment_mode="+payment_mode+"&trasanction_to="+trasanction_to+"&trasanction_from="+trasanction_from+"&coupon_no="+coupon_no+"&qr_value="+qr_value;
-    var route_for_export="{{ route('export.wallet-transaction') }}?user="+user+"&trasanction_type="+trasanction_type+"&payment_mode="+payment_mode+"&trasanction_to="+trasanction_to+"&trasanction_from="+trasanction_from+"&coupon_no="+coupon_no+"&qr_value="+qr_value;
+    // Encoded, so a value containing & or # is searched for as typed.
+    var filters = "?user="+encodeURIComponent(user)+"&trasanction_type="+encodeURIComponent(trasanction_type)+"&payment_mode="+encodeURIComponent(payment_mode)+"&trasanction_to="+encodeURIComponent(trasanction_to)+"&trasanction_from="+encodeURIComponent(trasanction_from)+"&coupon_no="+encodeURIComponent(coupon_no)+"&qr_value="+encodeURIComponent(qr_value);
+    var routes= "{{ route('admin.wallet-transaction.data') }}"+filters;
+    var route_for_export="{{ route('export.wallet-transaction') }}"+filters;
     $('.export_btn').attr('href', route_for_export);
     var table_blog = $('#table1').DataTable({
         processing: true,
@@ -324,6 +328,7 @@ function set_table(user,trasanction_type,payment_mode,trasanction_to,trasanction
         { data: 'id', name: 'id', searchable: false, render: function (data, type, row, meta) { return meta.settings._iDisplayStart + meta.row + 1; } },
         { data: 'full_name', name: 'full_name' },
         { data: 'qr_value', name: 'qr_value',visible:true },
+        { data: 'product_type', name: 'product_type' },
         { data: 'point', name: 'point' },
         //{ data: 'current_points', name: 'current_points' },
         { data: 'transaction_type', name: 'transaction_type' },

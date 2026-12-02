@@ -158,6 +158,31 @@ class ApiController extends Controller
             $response = $this->validationError($validator);
         } else {
             $response = User::AppVerification($input);
+
+            if (!empty($response['replyStatus']) && User::isCustomerAccount($response['data']->id)) {
+                // One signed-in device per account, like the single push token.
+                $customer = User::find($response['data']->id);
+                $customer->tokens()->delete();
+                $response['token'] = $customer->createToken('app')->plainTextToken;
+            }
+        }
+
+        return response(json_encode($response), 200)
+            ->header('Content-Type', 'application/json');
+    }
+
+    # Sign out: cancels the token and stops pushes to this device. The account
+    # comes from the token only, never from the request.
+    public function logout(Request $request)
+    {
+        $token = $request->attributes->get('api_token');
+
+        if ($token) {
+            User::where('id', $token->tokenable_id)->update(['DeviceToken' => null]);
+            $token->delete();
+            $response = ['replyStatus' => true, 'replyMessage' => 'Signed out.'];
+        } else {
+            $response = ['replyStatus' => false, 'replyMessage' => 'Please sign in again.'];
         }
 
         return response(json_encode($response), 200)
@@ -320,6 +345,10 @@ class ApiController extends Controller
        if(isset($userdata) && !empty($userdata))
        {
             $data = Banner::select('id', 'title', 'description', 'image')->orderBy('id', 'desc')->get();
+            // The app shows each banner's picture from this link.
+            foreach ($data as $banner) {
+                $banner->image_url = $banner->image ? url('uploads/page-banner/'.$banner->image) : '';
+            }
 
             $pointSummary=@CustomerPoints::getUserBalance($request->user_id);
             $point=$pointSummary['balance'];
@@ -330,6 +359,8 @@ class ApiController extends Controller
 
             $response['userdata'] = $userdata;
             $response['data'] = $data;
+            // Pictures for the slider at the top of the app's home screen.
+            $response['sliders'] = \App\AppSlider::forApp();
 
             if ($point) {
                 $response['point'] = $point;

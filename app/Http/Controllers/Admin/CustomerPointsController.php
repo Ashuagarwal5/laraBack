@@ -33,91 +33,124 @@ class CustomerPointsController extends CodespurController
     }
     public function customer_point_history(Request $request, $userid = null)
     {
-		//echo "done"; die;
     	$PARENT_ID=1;
-		
-		  //   	$history = CustomerPoints::select('users.full_name','users.id',
-  //   		DB::raw(" (SELECT SUM(tbl_customer_points.point) FROM tbl_customer_points WHERE(tbl_customer_points.user_id = tbl_users.id AND tbl_customer_points.transaction_type = 'Earn')) as total_earned"),
-  //   		DB::raw(" (SELECT SUM(tbl_customer_points.point) FROM tbl_customer_points WHERE(tbl_customer_points.user_id = tbl_users.id AND tbl_customer_points.transaction_type = 'Redeem')) as total_redeemed")
-  //   	)
-  //   	->join('users','users.id','customer_points.user_id')
-  //   	->groupBy('customer_points.user_id')
-  //   	->get();
+ 		$users=User::select('id','full_name','mobileno')->orderBy('full_name','ASC')->get();
 
-		// echo "<pre>"; print_r($history); die;
-		
-	    $history = CustomerPoints::select(
-	    'users.full_name','users.id',
-	    'users.mobileno','users.city',
-	    'users.state',
-    		DB::raw(" (SELECT SUM(tbl_customer_points.point) FROM tbl_customer_points WHERE(tbl_customer_points.user_id = tbl_users.id AND tbl_customer_points.transaction_type = 'Earn')) as total_earned"),
-    		DB::raw(" (SELECT SUM(tbl_customer_points.point) FROM tbl_customer_points WHERE(tbl_customer_points.user_id = tbl_users.id AND tbl_customer_points.transaction_type = 'Redeem')) as total_redeemed")
-    	)
-    	->join('users','users.id','customer_points.user_id')
-    	->groupBy('customer_points.user_id');
-		
-		if(isset($userid)){
-	    	$history = $history->where('users.id',$userid);
-    	}
+		// What the filter boxes were last searched with, kept in the address.
+		$chosen = array();
+		foreach (array('mobileno', 'state', 'city', 'dealer', 'balance') as $name) {
+			$value = $request->query($name);
+			$chosen[$name] = is_string($value) ? trim($value) : '';
+		}
+		list($states, $cities) = $this->customerPlaces();
+		$dealers = $this->customerDealers();
 
-    	$history = $history->paginate(10);
-    	
-
-    	//return view('admin.customer-points.index',compact('PARENT_ID','history'));
- 		$users=User::select('id','full_name','mobileno')->orderBy('full_name','ASC')->get();   	
-    	return view('admin.customer-points.customer-point-history',compact('PARENT_ID','history','users','userid'));
+		// The table loads its rows from customer_point_history_data().
+    	return view('admin.customer-points.customer-point-history',compact('PARENT_ID','users','userid','chosen','states','cities','dealers'));
     }
-    public function customer_point_history_data()
+
+	/** The ids of the customers who can appear in the table: those with point records. */
+	private function customerIdsWithPoints()
+	{
+		return CustomerPoints::select('user_id')->toBase();
+	}
+
+	/** The states of those customers, and the cities found in each state. */
+	private function customerPlaces()
+	{
+		$states = $cities = array();
+		$rows = DB::table('users')->whereIn('id', $this->customerIdsWithPoints())->select('state', 'city')->distinct()->get();
+
+		foreach ($rows as $row) {
+			$state = trim((string) $row->state);
+			$city  = trim((string) $row->city);
+			$key   = mb_strtolower($state);
+			if ($state !== '' && !isset($states[$key])) {
+				$states[$key] = $state;
+			}
+			if ($city !== '') {
+				$cities[$key.'|'.mb_strtolower($city)] = array('state' => $key, 'city' => $city);
+			}
+		}
+		natcasesort($states);
+		$cities = collect($cities)->sortBy(function ($place) { return mb_strtolower($place['city']); })->values()->all();
+
+		return array(array_values($states), $cities);
+	}
+
+	/** The dealers those customers are linked to. */
+	private function customerDealers()
+	{
+		$linked = DB::table('users')->whereIn('id', $this->customerIdsWithPoints())->select('dealer_id');
+
+		return DB::table('dealers')->whereIn('user_id', $linked)->orderBy('dealer_name')->get(array('user_id', 'dealer_name'))->unique('user_id');
+	}
+
+    /** One page of customers with their point totals, for the history table. */
+    public function customer_point_history_data(Request $request)
     {
-
-    	$history = CustomerPoints::select('users.full_name','users.id',
-    		DB::raw(" (SELECT SUM(tbl_customer_points.point) FROM tbl_customer_points WHERE(tbl_customer_points.user_id = tbl_users.id AND tbl_customer_points.transaction_type = 'Earn')) as total_earned"),
-    		DB::raw(" (SELECT SUM(tbl_customer_points.point) FROM tbl_customer_points WHERE(tbl_customer_points.user_id = tbl_users.id AND tbl_customer_points.transaction_type = 'Redeem')) as total_redeemed")
-    	)
-    	->join('users','users.id','customer_points.user_id')
-    	->groupBy('customer_points.user_id')
-    	->get();
-    	// echo "<pre>";print_r($history);die;
-    	return Datatables::of($history)
-    	->make(true);
+		// Wrapped, so the table can search and sort by any column, totals included.
+		return Datatables::of(DB::query()->fromSub($this->customerTotals($request)->toBase(), 'history'))->make(true);
     }
 
+    /** Each customer's totals, added up once in a single pass. */
+    private function customerTotals(Request $request)
+    {
+		$points = DB::getTablePrefix().'customer_points';
+		$earned   = "SUM(CASE WHEN $points.transaction_type = 'Earn' THEN $points.point ELSE 0 END)";
+		$redeemed = "SUM(CASE WHEN $points.transaction_type = 'Redeem' THEN $points.point ELSE 0 END)";
+		$revoked  = "SUM(CASE WHEN $points.transaction_type = 'Revoke' THEN $points.point ELSE 0 END)";
+		$balance  = "$earned - $redeemed - $revoked";
 
+		$totals = CustomerPoints::select(
+				'users.id','users.full_name','users.mobileno','users.city','users.state',
+				DB::raw("$earned as total_earned"),
+				DB::raw("$redeemed as total_redeemed"),
+				DB::raw("$revoked as total_revoked"),
+				DB::raw("$balance as balance")
+			)
+			->join('users','users.id','customer_points.user_id')
+			->groupBy('users.id','users.full_name','users.mobileno','users.city','users.state');
 
+		// The filter boxes. Each one is ignored while it is empty.
+		if ($request->filled('user')) {
+			$totals->where('users.id', $request->input('user'));
+		}
+		if ($request->filled('mobileno')) {
+			// Any part of the number. % and _ are searched as typed.
+			$totals->where('users.mobileno', 'like', '%'.addcslashes($request->input('mobileno'), '%_\\').'%');
+		}
+		foreach (array('state', 'city') as $place) {
+			if ($request->filled($place)) {
+				$totals->whereRaw('TRIM('.DB::getTablePrefix().'users.'.$place.') = ?', array($request->input($place)));
+			}
+		}
+		if ($request->filled('dealer')) {
+			$totals->where('users.dealer_id', $request->input('dealer'));
+		}
+		if ($request->input('balance') === 'available') {
+			$totals->havingRaw("$balance > 0");
+		} elseif ($request->input('balance') === 'none') {
+			$totals->havingRaw("$balance <= 0");
+		}
 
-
+		return $totals;
+    }
 
  	public function exportExcel(Request $request)
 	{
-       	$data = CustomerPoints::select(
-			    'users.full_name','users.id',
-			    'users.mobileno','users.city',
-			    'users.state',
-		    		DB::raw(" (SELECT SUM(tbl_customer_points.point) FROM tbl_customer_points WHERE(tbl_customer_points.user_id = tbl_users.id AND tbl_customer_points.transaction_type = 'Earn')) as total_earned"),
-		    		DB::raw(" (SELECT SUM(tbl_customer_points.point) FROM tbl_customer_points WHERE(tbl_customer_points.user_id = tbl_users.id AND tbl_customer_points.transaction_type = 'Redeem')) as total_redeemed")
-		    	)
-	    	->join('users','users.id','customer_points.user_id')
-	    	->groupBy('customer_points.user_id')
-	    	->paginate(2500);
+		$export = new \App\Exports\SheetExport(
+			$this->customerTotals($request)->orderBy('users.id'),
+			array('User Id', 'Name', 'Mobile No.', 'City', 'State', 'Total Earned', 'Total Redeem', 'Total Revoked', 'Point Balance'),
+			function ($row) {
+				return array(
+					(int) $row->id, $row->full_name, $row->mobileno, $row->city, $row->state,
+					(float) $row->total_earned, (float) $row->total_redeemed, (float) $row->total_revoked, (float) $row->balance,
+				);
+			}
+		);
 
-        
-		// echo "<pre>";print_r($users);die;
-		Excel::create('Customer_Transaction_Summary-'.date('d-m-Y'), function($excel) use($data) {
-			$excel->sheet('New sheet', function($sheet) use($data) {
-				$sheet->setWidth(array(
-					'A'     =>  10,
-					'B'     =>  40,
-					'C'     =>  20,
-					'D'     =>  20,
-					'E'     =>  20,
-					'F'     =>  20,															
-					'G'     =>  20,
-					'H'     =>  20,
-				));
-				$sheet->loadView('admin.customer-points.transaction-summary-excel', ['data' => $data]);
-			})->download('xls');
-		});
-		// return Excel::download(new UsersExport, 'list.xlsx');
+		return \Maatwebsite\Excel\Facades\Excel::download($export, 'Customer-Transaction-Summary-'.date('d-m-Y').'.xlsx');
 	}
 
 

@@ -45,14 +45,26 @@ class CustomerPoints extends Eloquent   {
       	
     }
 	
+  /** Is this entry a revoke, or one that has been revoked? Such entries stay as they are. */
+  public static function isPartOfRevoke($id)
+  {
+		return self::where('transaction_type', 'Revoke')
+			->where(function ($entry) use ($id) {
+				$entry->where('id', $id)->orWhere('source_points_id', $id);
+			})
+			->exists();
+  }
+
   public static function getUserBalance($USERID)
   {
   		$totalEarn = CustomerPoints::select('id', DB::raw('SUM(point) AS total_earn'))->where('transaction_type','Earn')->where('user_id',$USERID)->first();
 		$totalRedeem = CustomerPoints::select('id', DB::raw('SUM(point) AS total_redeem'))->where('transaction_type','Redeem')->where('user_id',$USERID)->first();
+		$totalRevoke = CustomerPoints::where('transaction_type','Revoke')->where('user_id',$USERID)->sum('point');
 		
 		$pointSummary['total_earn'] 	= $totalEarn->total_earn;
 		$pointSummary['total_redeem'] 	= $totalRedeem->total_redeem;
-		$pointSummary['balance'] = $pointSummary['total_earn'] - $pointSummary['total_redeem'];
+		$pointSummary['total_revoke'] 	= (int) $totalRevoke;
+		$pointSummary['balance'] = $pointSummary['total_earn'] - $pointSummary['total_redeem'] - $pointSummary['total_revoke'];
 		
 		return $pointSummary;
 
@@ -295,12 +307,36 @@ class CustomerPoints extends Eloquent   {
 	   $error = false;
 	   try
 		  {		
-		  		 $result['data']=	self::select('customer_points.id','current_points','point','description', 									'customer_points.created_at','transaction_type','users.full_name')
-		  		 					//->where('dealer_id',$params['user_id'])
-		  		 					->where('user_id',$params['user_id'])		//Added on 11 Nov 2022
-		  		 					->where('transaction_type','Earn')
-									->join('users', 'users.id', '=', 'customer_points.user_id')
-									->orderBy('id', 'desc')->get();
+				// Older app versions show every entry as points added, so deductions
+				// go only to a version that asks: "include_deductions" for all of
+				// them, "include_revoked" for revokes alone.
+				$types = array('Earn');
+				if (!empty($params['include_deductions'])) {
+					$types = array('Earn', 'Redeem', 'Revoke');
+				} elseif (!empty($params['include_revoked'])) {
+					$types = array('Earn', 'Revoke');
+				}
+
+				$result['data'] = self::select('customer_points.id', 'current_points', 'point', 'description',
+						'customer_points.created_at', 'transaction_type', 'source_points_id', 'users.full_name')
+					//->where('dealer_id',$params['user_id'])
+					->where('user_id', $params['user_id'])		//Added on 11 Nov 2022
+					->whereIn('transaction_type', $types)
+					->join('users', 'users.id', '=', 'customer_points.user_id')
+					->orderBy('id', 'desc')->get();
+
+				// "deduction": points revoked. "original": the entry they came from.
+				$originals = $result['data']->where('transaction_type', 'Revoke')->pluck('source_points_id')->filter()->all();
+				foreach ($result['data'] as $entry) {
+					if (count($types) > 1) {
+						$entry->revoke = $entry->transaction_type === 'Revoke' ? 'deduction' : (in_array($entry->id, $originals) ? 'original' : null);
+					}
+					unset($entry->source_points_id);
+				}
+				if (!empty($params['include_deductions'])) {
+					// Sent with the history, so the app's balance matches it.
+					$result['point'] = (int) self::getUserBalance($params['user_id'])['balance'];
+				}
 				$user_status = 'New';
 				$status = 'success';
 				$msg = '';

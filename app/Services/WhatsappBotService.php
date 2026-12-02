@@ -164,7 +164,11 @@ class WhatsappBotService {
 			return;
 		}
 
-		$claim->markDelivered('Verified via WhatsApp bot by dealer.', true);
+		if (!$claim->markDelivered('Verified via WhatsApp bot by dealer.', true)) {
+			$session->delete();
+			CelitixWhatsapp::sendText($from, 'This claim is no longer waiting for pickup. Please do not hand over the product. Send *START* to try again.');
+			return;
+		}
 		$session->delete();
 
 		$what = $claim->product_name.($claim->quantity > 1 ? ' (x'.$claim->quantity.')' : '');

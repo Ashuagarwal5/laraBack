@@ -15,6 +15,7 @@ use App\User;
 use App\History;
 use App\Process;
 use App\Jobs\QrCodeGeneratorJobs;
+use App\Services\QrLabel;
 use Redirect;
 use Cartalyst\Sentinel\Native\Facades\Sentinel;
 use Session;
@@ -122,6 +123,10 @@ class ProductsController extends CodespurController
 			return Redirect::route('admin.products.history_bulk_qr')->with(['message' => 'This batch has no QR codes to download.', 'alert-type' => 'error']);
 		}
 
+			// Each picture in a large batch is drawn with its value, which can take
+			// longer than the server's usual time limit.
+			set_time_limit(600);
+
 			$qrData = explode(',', $data1->qr_code_id);
 			$store = time(). '.' .'qr_code';
 			Storage::deleteDirectory('app/uploads/'); //delete the file from the storage
@@ -131,8 +136,8 @@ class ProductsController extends CodespurController
 
 			foreach($productData as $productkey => $productval)
 			{
-				$this->ensureQrImage($productval);
-				Storage::copy('uploads/'.$productval->folder_name.'/'.$productval->qr_value.'.png', 'app/uploads/'.$store.'/'.$productval->qr_value.'.png');
+				$picture = QrLabel::png($this->ensureQrImage($productval), $productval->qr_value);
+				Storage::disk('local')->put('app/uploads/'.$store.'/'.$productval->qr_value.'.png', $picture);
 			}
 
 			// ***** Zip download  *****
@@ -305,10 +310,11 @@ class ProductsController extends CodespurController
     {
     	$rules['reward_points']			= "required|numeric";
     	$rules['qr_size']			= "required|numeric";
-    	$rules['category_id']			= "required|numeric";
+    	// A deleted item has no code to start the QR code with.
+    	$rules['category_id']			= ['required', 'numeric', \Illuminate\Validation\Rule::exists('category', 'id')->whereNull('deleted_at')];
 
     	$errorMsg						= "Opps ! Please fill required fields.";
-    	$validator = Validator::make($request->all(), $rules);
+    	$validator = Validator::make($request->all(), $rules, ['category_id.exists' => 'The selected item no longer exists. Choose another one.']);
     	if ($validator->fails()) {
     		return response()->json(['errorArray'=>$validator->errors(),'error_msg'=>$errorMsg,'slideToTop'=>'yes']);
     	}
@@ -369,7 +375,10 @@ class ProductsController extends CodespurController
 		if (empty($product)) {
 			abort(404);
 		}
-        return response()->download($this->ensureQrImage($product));
+		$picture = QrLabel::png($this->ensureQrImage($product), $product->qr_value);
+		return response()->streamDownload(function () use ($picture) {
+			echo $picture;
+		}, $product->qr_value.'.png', ['Content-Type' => 'image/png']);
 	}
 	public function view_image($name){
 		$product = Products::where('qr_value',$name)->first();
@@ -896,11 +905,11 @@ class ProductsController extends CodespurController
 		else {
 			$rules['bulk_qr_code']          = "required|numeric";
 				$rules['qr_size']			= "required";
-				$rules['category_id']			= "required";
-		}	
-				
+				$rules['category_id']			= ['required', \Illuminate\Validation\Rule::exists('category', 'id')->whereNull('deleted_at')];
+		}
+
 			$errorMsg						= "Opps ! Please fill required fields.";
-			$validator = Validator::make($request->all(), $rules);
+			$validator = Validator::make($request->all(), $rules, ['category_id.exists' => 'The selected item no longer exists. Choose another one.']);
 			if ($validator->fails()) {
 				return response()->json(['errorArray'=>$validator->errors(),'error_msg'=>$errorMsg,'slideToTop'=>'yes']);
 			}

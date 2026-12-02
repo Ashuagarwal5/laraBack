@@ -6,8 +6,10 @@ use App\Products;
 use App\History;
 use DB;
 use Maatwebsite\Excel\Concerns\FromCollection;
-  
-class UsersExport implements FromCollection
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithHeadings;
+
+class UsersExport implements FromCollection, WithHeadings, ShouldAutoSize
 {
 
     protected $id;
@@ -15,7 +17,13 @@ class UsersExport implements FromCollection
     function __construct($id) {
        $this->id = $id;
     }
-   
+
+    // The first row of the sheet, in the same order as the columns in collection().
+    public function headings(): array
+    {
+        return ['ID', 'Reward Points', 'QR Value', 'Date', 'QR Link'];
+    }
+
     public function collection()
     {
         $data1 = History::where('id',$this->id)->first();

@@ -44,11 +44,10 @@ Products Manager::CRM
                 <a href="{{ URL::to('admin/products/import') }}" class="btn btn-sm btn-info"><span class="glyphicon glyphicon-import"></span>Import Excel</a>
             </div>
             -->
-            <div class="pull-right" style="margin-right: 6px;">
-                <a href="{{ URL::to('cpmin/products/bulk-create') }}" class="btn btn-sm btn-default"><span class="glyphicon glyphicon-plus"></span>Bulk QR Code</a>
-            </div>
-            <div class="pull-right" style="margin-right: 6px;">
-                <a href="{{ URL::to('cpmin/products/create') }}" class="btn btn-sm btn-default"><span class="glyphicon glyphicon-plus"></span>QR Code</a>
+            {{-- one group, so the heading keeps both buttons together on the right --}}
+            <div class="pull-right" style="display: flex; gap: 8px; margin-left: auto;">
+                <a href="{{ URL::to('cpmin/products/bulk-create') }}" class="btn btn-sm btn-default"><span class="glyphicon glyphicon-plus"></span> Bulk QR Code</a>
+                <a href="{{ URL::to('cpmin/products/create') }}" class="btn btn-sm btn-default"><span class="glyphicon glyphicon-plus"></span> QR Code</a>
             </div>
         </div>
         <div class="panel-body">

@@ -35,13 +35,12 @@
                             data-c="#fff" data-hc="white"></i>
                         All QR Codes List
                     </h4>
-                    <div class="pull-right" style="margin-right: 6px;">
+                    {{-- one group, so the heading keeps both buttons together on the right --}}
+                    <div class="pull-right" style="display: flex; gap: 8px; margin-left: auto;">
                         <a href="{{ URL::to('cpmin/products/bulk-create') }}" class="btn btn-sm btn-default"><span
-                                class="glyphicon glyphicon-plus"></span>Bulk QR Code</a>
-                    </div>
-                    <div class="pull-right" style="margin-right: 6px;">
+                                class="glyphicon glyphicon-plus"></span> Bulk QR Code</a>
                         <a href="{{ URL::to('cpmin/products/create') }}" class="btn btn-sm btn-default"><span
-                                class="glyphicon glyphicon-plus"></span>QR Code</a>
+                                class="glyphicon glyphicon-plus"></span> QR Code</a>
                     </div>
                 </div>
                 <div class="panel-body">

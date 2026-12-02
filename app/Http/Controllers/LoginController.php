@@ -43,15 +43,11 @@ class LoginController extends CodespurController {
 	public function Download($filename)
 	{
 		
-		$path = storage_path('app/uploads/infobox/'.$filename);
-		if (!File::exists($path)) 
+		// Keep only the file name, so "..", "/" or "\" cannot leave the infobox folder
+		$path = storage_path('app/uploads/infobox/'.basename(str_replace('\\', '/', $filename)));
+		if (!is_file($path))
 		{
-			$path = storage_path('app/uploads/infobox/'.$filename);
-			if (!File::exists($path))
-			{
-				return view('404');
-			} 
-			
+			return view('404');
 		}
 		$file = File::get($path);
 			$type = File::mimeType($path);

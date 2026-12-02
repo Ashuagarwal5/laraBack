@@ -39,7 +39,7 @@ die; ?>
 	<meta content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no' name='viewport'>
 	<link href="{{ asset('assets/default/img/favicon.ico') }}" rel="icon" />
 	<link href="{{ asset('assets/admin/css/app.css') }}" rel="stylesheet" type="text/css" />
-	<link href="{{ asset('assets/admin/css/temp.css') }}" rel="stylesheet" type="text/css" />
+	<link href="{{ asset('assets/admin/css/temp.css') }}?v=5" rel="stylesheet" type="text/css" />
 	<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.3/jquery.min.js"></script>
 	<link rel="stylesheet" type="text/css"
 		href="{{ asset('assets/admin/vendors/bootstrap-datepicker/css/bootstrap-datepicker.css') }}">
@@ -96,6 +96,7 @@ die; ?>
 		}
 	</style>
 	@yield('header_styles')
+	<link href="{{ asset('assets/admin/css/responsive.css') }}?v=4" rel="stylesheet" type="text/css" />
 
 <body class="skin-josh">
 	{{-- <div id="overlay">
@@ -337,11 +338,39 @@ die; ?>
 	<script src="{{ asset('assets/admin/js/jquery-1.8.js') }}?v=4" type="text/javascript"></script>
 	<script src="//ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js" type="text/javascript"></script>
 
-	<script src="{{ asset('assets/admin/js/app2.js') }}?v=4" type="text/javascript"></script>
+	<script src="{{ asset('assets/admin/js/app2.js') }}?v=5" type="text/javascript"></script>
 	@else
-	<script src="{{ asset('assets/admin/js/app.js') }}?v=4" type="text/javascript"></script>
+	<script src="{{ asset('assets/admin/js/app.js') }}?v=5" type="text/javascript"></script>
 	@endif
 
+
+	<script type="text/javascript">
+		// On phones the open sidebar floats over the page. A tap on the dimmed area
+		// beside it (which lands on the wrapper itself) closes it.
+		jQuery(document).on('click', '.row-offcanvas.relative', function (event) {
+			if (event.target === this && window.matchMedia('(max-width: 599.98px)').matches) {
+				document.querySelector("[data-toggle='offcanvas']").click();
+			}
+		});
+		// Tells temp.css whether the menu is open (to stop the page scrolling
+		// behind it on phones) and where the page starts below the top bar.
+		function syncOpenMenu() {
+			var wrapper = document.querySelector('.row-offcanvas');
+			if (!wrapper) {
+				return;
+			}
+			document.documentElement.classList.toggle('menu-open', wrapper.classList.contains('relative'));
+		}
+		window.addEventListener('resize', syncOpenMenu);
+		// Opening or closing the sidebar changes the page width without resizing
+		// the window, so tell charts and tables to fit the new width.
+		jQuery(document).on('click', "[data-toggle='offcanvas']", function () {
+			syncOpenMenu();
+			setTimeout(function () {
+				window.dispatchEvent(new Event('resize'));
+			}, 350);
+		});
+	</script>
 
 	<script
 		src="{{ asset('assets/admin/vendors/bootstrap-datetimepicker-master/build/js/bootstrap-datetimepicker.min.js') }}"
@@ -355,14 +384,60 @@ die; ?>
 	<!-- end of global js -->
 	<!-- begin page level js -->
 	@yield('footer_scripts')
+	<script type="text/javascript">
+		// Gives every table its own sideways-scrolling box (see responsive.css),
+		// including tables that a page adds or rebuilds later.
+		(function () {
+			var page = document.querySelector('.right-side');
+			if (!page) {
+				return;
+			}
+			function wrapTables() {
+				page.querySelectorAll('table.table').forEach(function (table) {
+					if (table.parentElement.classList.contains('table-scroll') ||
+						table.closest('.datepicker, .bootstrap-datetimepicker-widget')) {
+						return;
+					}
+					var box = document.createElement('div');
+					box.className = 'table-scroll';
+					table.parentNode.insertBefore(box, table);
+					box.appendChild(table);
+				});
+			}
+			wrapTables();
+			new MutationObserver(wrapTables).observe(page, { childList: true, subtree: true });
+		})();
+	</script>
 	<!-- toastr notification script when page reload -->
 
 	<!-- Add fancyBox -->
 	<!-- Add mousewheel plugin (this is optional) -->
 	<script type="text/javascript" src="{{ asset('assets/admin/fancybox/jquery.mousewheel-3.0.6.pack.js') }}"></script>
 	<script type="text/javascript" src="{{ asset('assets/admin/js/toastr.min.js') }}"></script>
+	<script type="text/javascript">
+		// toastr's own fade makes a toast pop in and the others jump when one
+		// closes. The motion is in temp.css; these two only drive it.
+		jQuery.fn.toastEnter = function (options) {
+			clearTimeout(this.data('leaveTimer'));
+			this.removeClass('toast-leaving').css('visibility', '').show();
+			if (options && options.complete) { options.complete(); }
+			return this;
+		};
+		jQuery.fn.toastLeave = function (options) {
+			var $toast = this.addClass('toast-leaving');
+			$toast.data('leaveTimer', setTimeout(function () {
+				// Gone from view: now close the gap so the ones below glide up.
+				$toast.css('visibility', 'hidden').slideUp({ duration: 220, complete: options.complete });
+			}, 300));
+			return $toast;
+		};
+		// Every admin message: closable, with a bar showing the time left. New
+		// ones are added underneath, so those already showing do not move.
+		toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 5000, extendedTimeOut: 2000,
+			newestOnTop: false, showMethod: 'toastEnter', showDuration: 0, hideMethod: 'toastLeave' };
+	</script>
 	<script type="text/javascript" src="{{ asset('assets/admin/js/jquery.form.js') }}"></script>
-	<script type="text/javascript" src="{{ asset('assets/admin/js/formClass.js') }}?v=2"></script>
+	<script type="text/javascript" src="{{ asset('assets/admin/js/formClass.js') }}?v=3"></script>
 
 	<link rel="stylesheet" href="{{ asset('assets/admin/fancybox/jquery.fancybox.css') }}" type="text/css"
 		media="screen" />

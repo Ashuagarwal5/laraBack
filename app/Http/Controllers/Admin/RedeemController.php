@@ -85,39 +85,30 @@ class RedeemController extends CodespurController
     
  	public function exportExcel(Request $request)
 	{
-		$data = PointsRedeem::select('points_redeem.id','points_redeem.points',
-        'users.full_name as user_name',
-        'users.mobileno as user_mobile',
-        'users.city as user_city',
-        'users.state as user_state',
-        'users.pincode as user_pincode',
-        'users.user_type',DB::raw("(DATE_FORMAT(`tbl_points_redeem`.created_at,'%d %M %y')) as add_date"));
-        $data=$data->join('users','users.id','points_redeem.user_id');
-        $temp =  $data->where('points_redeem.status','Pending');
-        $temp =  $data->orderBy('points_redeem.id','desc');
-        $data = $temp->get();
-        
-		// echo "<pre>";print_r($users);die;
-		Excel::create('Redeem_Req_data-'.date('d-m-Y'), function($excel) use($data) {
-			$excel->sheet('New sheet', function($sheet) use($data) {
-				$sheet->setWidth(array(
-					'A'     =>  10,
-					'B'     =>  40,
-					'C'     =>  20,
-					'D'     =>  20,
-					'E'     =>  20,
-					'F'     =>  20,															
-					'G'     =>  20,
-					'H'     =>  20,
-				));
-				$sheet->loadView('admin.redeem.point_redeem_req', ['data' => $data]);
-			})->download('xls');
-		});
-		// return Excel::download(new UsersExport, 'list.xlsx');
+		// The same pending requests as the list on screen.
+		$requests = CustomerPoints::select('customer_points.*',
+				'users.full_name as user_name', 'users.mobileno as user_mobile', 'users.city as user_city',
+				'users.state as user_state', 'users.pincode as user_pincode', 'users.user_type')
+			->join('users','users.id','customer_points.user_id')
+			->where('customer_points.reward_status','pending')
+			->where('customer_points.transaction_type','Redeem')
+			->orderBy('customer_points.id','desc');
+
+		$export = new \App\Exports\SheetExport(
+			$requests,
+			array('ID', 'Name', 'Mobile No.', 'City', 'State', 'Pincode', 'User Type', 'Reward Points', 'Add Date'),
+			function ($row) {
+				return array(
+					$row->id, $row->user_name, $row->user_mobile, $row->user_city, $row->user_state,
+					$row->user_pincode, $row->user_type, (float) $row->point,
+					$row->created_at ? date('d-m-Y', strtotime($row->created_at)) : '',
+				);
+			}
+		);
+
+		return \Maatwebsite\Excel\Facades\Excel::download($export, 'Redeem-Requests-'.date('d-m-Y').'.xlsx');
 	}
-   
-    
-    public function approved_list()
+public function approved_list()
     {
 
         $PARENT_ID=124;

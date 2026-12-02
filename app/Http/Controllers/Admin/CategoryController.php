@@ -49,7 +49,7 @@ class CategoryController extends Controller
 					   
 					<a class="btn btn-primary" href="{{URL::to("cpmin/category/edit/$id")}}" title="Edit"><i class="fa fa-edit"></i> </a>
 					@else
-					<a class="btn btn-primary" href="{{URL::to("admin/category/edit/sub/$parent_menu/$id")}}" title="Edit"><i class="fa fa-edit"></i> Edit</a>
+					<a class="btn btn-primary" href="{{URL::to("cpmin/category/edit/sub/$parent_menu/$id")}}" title="Edit"><i class="fa fa-edit"></i> Edit</a>
 					@endif
 					<a class="btn btn-danger" data-toggle="modal" data-target="#modal-regular" href="{{route("confirm-delete/category", ["id" => $id])}}" title="Delete"><i class="fa fa-trash"></i> </a>
 		       	</div>
@@ -59,13 +59,17 @@ class CategoryController extends Controller
     }
     
     public function subindex($id){
-		 //echo $id; die;
 		 $PARENT_ID=60;
-		 $menuTitle = Category::find($id)->category_name;
-		 return view('admin.category.list_sub',compact('id','menuTitle','PARENT_ID'));	
+		 $parent = Category::find($id);
+		 if(!$parent)
+		 {
+			return $this->itemMissing();
+		 }
+		 $menuTitle = $parent->category_name;
+		 return view('admin.category.list_sub',compact('id','menuTitle','PARENT_ID'));
 	}
-	
-	 public function subdata($id)
+
+ public function subdata($id)
     {
 		//echo $id; die;
         $data = Category::select(['id','category_name','cat_description','created_at','parent_menu','type'
@@ -87,9 +91,9 @@ class CategoryController extends Controller
 		 }
 		 return Datatables::of($data)
 		         ->addColumn('actions', '<div class="btn-group">
-					<a class="btn btn-success" href="{{URL::to("admin/category/sub-list/$id")}}" title="Sub Category"><i class="fa fa-edit"></i> Sub Category</a>   
-					<a class="btn btn-primary" href="{{URL::to("admin/category/edit/sub/$parent_menu/$id")}}" title="Edit"><i class="fa fa-edit"></i> Edit</a>
-					<a class="btn btn-danger" data-toggle="modal" data-target="#modal-regular" href="{{URL::to("admin/category/$id/confirm-delete")}}" title="Delete"><i class="fa fa-trash"></i> Delete</a>
+					<a class="btn btn-success" href="{{URL::to("cpmin/category/sub-list/$id")}}" title="Sub Category"><i class="fa fa-edit"></i> Sub Category</a>   
+					<a class="btn btn-primary" href="{{URL::to("cpmin/category/edit/sub/$parent_menu/$id")}}" title="Edit"><i class="fa fa-edit"></i> Edit</a>
+					<a class="btn btn-danger" data-toggle="modal" data-target="#modal-regular" href="{{URL::to("cpmin/category/$id/confirm-delete")}}" title="Delete"><i class="fa fa-trash"></i> Delete</a>
 		       	</div>
               		')
        ->rawColumns(['actions'])
@@ -102,200 +106,127 @@ class CategoryController extends Controller
 		$PARENT_ID=60;
 		$type="main";
 		$menuTitle = '';
-	      if($ID)
-		{
-		    $route=route('updated.category', ['ID' => $ID,'type'=>$type]);
-			$data=Category::find($ID);
-			if(count(array($data)) == 0)
-			{
-				$messgae="This is not valid action, data not found.";
-				return redirect('admin.header')->with('error', trans($messgae));
-			}
-			$data =  Category::Select('id','category_name','category_code','cat_description','category_icon')->where('id',$ID)->first();
-			return View('admin.category.create',compact('data','route','type','menuTitle','PARENT_ID'));
-		}
-			$route=route('store.category' , ['type' => $type]);
-	   		return View('admin.category.create',compact('route','type','menuTitle','PARENT_ID'));
-    }
-    	
-	public function store(Request $request,$ID=NULL)
-    {
-				if($ID!=NULL)
-				{
-					$this->validate($request,[
-							'category_name' => 'required',
-							'cat_description' => 'required',
-							'category_code' => 'required|alpha|max:3',
-						]);
-				}
-				else{
-					$this->validate($request,[
-							'category_name' => 'required',
-							'cat_description' => 'required',
-							'category_code' => 'required|alpha|max:3',
-						]);
-				}
-		    
-		    $input = $request->all();
-		    
-		    
-		    /*
-			$file=$request->category_banner;
-			
-			$records= Category::Select('category_banner')->where('id',$ID)->first();   	
-	
-			if (!empty($file))
-			{	
-				
-				$extension = $file->extension();
-				$folderName = '/category';
-				$safeName = str_random(10) . '.' . $extension;
-				@mkdir($folderName,0777,true);
-				@chmod($folderName,0777);
-				Storage::disk('uploads')->putFileAs($folderName, $file,$safeName);
-				$input['category_banner'] = $safeName;
-				
-				 if(count($records)>0 && ($records->category_banner!='') && ($input['category_banner']!=''))
-				{
-					$folderName = '/category';
-					$filedir = $folderName .'/'. $records->category_banner;
-					Storage::disk('uploads')->delete($filedir);
-				}
-				
-			}
-			else
-			{
-				$input['category_banner'] = $records['category_banner'];
-			}
-			
-			
-			 */
-			
-			
-		$input['parent_menu'] = 0;
-		$input['type'] 		  = "main"     ;
-	
-		if($ID!=''){
-			$data=Category::find($ID);
-				if(count(array($data))==0){
-				$messgae="This is not valid action,Header data not found.";
-				return redirect('admin.category')->with('error', trans($messgae));
-				}			
-		}
-		$header = Category::updateOrCreate(['id' => $ID],$input);
-		if($ID!=NULL)
-		$messgae="Category Updated Successfully";
-		else
-		$messgae="Category Created Successfully";
-		
-		$notification = array(
-			'message' =>  $messgae, 
-			'alert-type' => 'success'
-			);		
-			return Redirect::route('admin.category')->withInput()->with('error', trans('event/message.error.create'));
-    }	
-    
-    public function createsubmenu($parent_menu=null,$ID=NULL)
-    {	
-		$PARENT_ID=60;
-		$main = Category::find($parent_menu)->category_name;		
-		$type="sub";
-		$menuTitle = Category::find($parent_menu)->category_name;
-		$icon =   Category::find($parent_menu)->category_icon;
 		if($ID)
 		{
-			$route=route('edit.submenus', ['parent_menu' => $parent_menu,'ID'=>$ID]);
-			//$route = URL::to('admin/header/edit/sub/2/6');
-			$data=Category::find($ID);
-			if(count($data)==0)
+			$data = Category::select('id','category_name','category_code','cat_description','category_icon')->where('id',$ID)->first();
+			if(!$data)
 			{
-				$messgae="This is not valid action, data not found.";
-				return redirect('admin.category')->with('error', trans($messgae));
+				return $this->itemMissing();
 			}
-			$data =  Category::Select('id','category_name','type','cat_description','category_icon')->where('id',$ID)->first();
+			$route=route('updated.category', ['ID' => $ID,'type'=>$type]);
+			return View('admin.category.create',compact('data','route','type','menuTitle','PARENT_ID'));
+		}
+		$route=route('store.category' , ['type' => $type]);
+		return View('admin.category.create',compact('route','type','menuTitle','PARENT_ID'));
+    }
+
+	public function store(Request $request,$ID=NULL)
+    {
+		// The item code starts every QR code printed for the item, and so also
+		// its image file name: letters and numbers only.
+		$input = $this->validate($request, [
+			'category_name'   => 'required|string|max:255',
+			'category_code'   => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9]+$/'],
+			'cat_description' => 'nullable|string|max:5000',
+		], [
+			'category_code.regex' => 'The item code can contain only letters and numbers, without spaces or symbols.',
+		], [
+			'category_name'   => 'item name',
+			'category_code'   => 'item code',
+			'cat_description' => 'item description',
+		]);
+
+		$item = $ID ? Category::find($ID) : new Category;
+		if(!$item)
+		{
+			return $this->itemMissing();
+		}
+
+		$item->category_name   = $input['category_name'];
+		$item->category_code   = $input['category_code'];
+		$item->cat_description = $input['cat_description'] ?? null;
+		if(!$ID)
+		{
+			$item->parent_menu = 0;
+			$item->type        = 'main';
+		}
+		$item->save();
+
+		return Redirect::route('admin.category')->with([
+			'message'    => $ID ? 'Item updated successfully.' : 'Item created successfully.',
+			'alert-type' => 'success',
+		]);
+    }
+
+    public function createsubmenu($parent_menu=null,$ID=NULL)
+    {
+		$PARENT_ID=60;
+		$parent = Category::find($parent_menu);
+		if(!$parent)
+		{
+			return $this->itemMissing();
+		}
+		$type="sub";
+		$menuTitle = $parent->category_name;
+		$icon = $parent->category_icon;
+		if($ID)
+		{
+			$data = Category::select('id','category_name','type','cat_description','category_icon')->where('id',$ID)->first();
+			if(!$data)
+			{
+				return $this->itemMissing();
+			}
+			$route=route('edit.submenus', ['parent_menu' => $parent_menu,'ID'=>$ID]);
 			return View('admin.category.create_sub',compact('data','route','type','menuTitle','icon','ID','parent_menu','PARENT_ID'));
 		}
 		$route=route('store.submenu' , ['parent_menu' => $parent_menu]);
 		return View('admin.category.create_sub',compact('route','type','menuTitle','parent_menu','PARENT_ID'));
     }
-    
+
     public function storeSubMenu(Request $request,$parent_menu=null,$ID=NULL)
     {
-		if($ID!=NULL)
-				{
-					$this->validate($request,[
-							'category_name' => 'required',
-							'cat_description' => 'required',
-						]);
-				}
-				else{
-					$this->validate($request,[
-							'category_name' => 'required',
-							'cat_description' => 'required',
-						]);
-				}
-		  
-		  
-		  $input = $request->all();
-		  
-		  /*
-			$file=$request->category_banner;
-			
-			$records= Category::Select('category_banner')->where('id',$ID)->first();   	
-	
-			if (!empty($file))
-			{	
-				
-				$extension = $file->extension();
-				$folderName = '/category';
-				$safeName = str_random(10) . '.' . $extension;
-				@mkdir($folderName,0777,true);
-				@chmod($folderName,0777);
-				Storage::disk('uploads')->putFileAs($folderName, $file,$safeName);
-				$input['category_banner'] = $safeName;
-				
-				 if(count($records)>0 && ($records->category_banner!='') && ($input['category_banner']!=''))
-				{
-					$folderName = '/category';
-					$filedir = $folderName .'/'. $records->category_banner;
-					Storage::disk('uploads')->delete($filedir);
-				}				
-			}
-			else
-			{
-				$input['category_banner'] = $records['category_banner'];
-				}
-				
-				*/
-				
-		
-		$input['parent_menu'] = $parent_menu;
-		$input['type'] = "sub";
-	
-		if($ID!=''){		
-			$data=Category::find($ID);
-			if(count($data)==0){
-				$messgae="This is not valid action,Header data not found.";
-				return redirect('admin.category')->with('error', trans($messgae));
-			}			
-			}
-			$header = Category::updateOrCreate(['id' => $ID],$input);
-			if($ID!=NULL)
-         $messgae="Category Sub Menu Updated Successfully";
-         else
-         $messgae="Category Sub Menu Created Successfully";
-         
-		$notification = array(
-			'message' =>  $messgae, 
-			'alert-type' => 'success'
-			);							
-			return Redirect::route('data.category',['parent_menu'=>$parent_menu])->with('error', trans('event/message.error.create'));	
-    }	
-    	
- 
+		$input = $this->validate($request, [
+			'category_name'   => 'required|string|max:255',
+			'cat_description' => 'nullable|string|max:5000',
+		], [], [
+			'category_name'   => 'name',
+			'cat_description' => 'description',
+		]);
+
+		$item = $ID ? Category::find($ID) : new Category;
+		if(!$item || !Category::find($parent_menu))
+		{
+			return $this->itemMissing();
+		}
+
+		$item->category_name   = $input['category_name'];
+		$item->cat_description = $input['cat_description'] ?? null;
+		$item->parent_menu     = $parent_menu;
+		$item->type            = 'sub';
+		if(!$ID)
+		{
+			$item->category_code = '';
+		}
+		$item->save();
+
+		return Redirect::route('data.category',['parent_menu'=>$parent_menu])->with([
+			'message'    => $ID ? 'Sub category updated successfully.' : 'Sub category created successfully.',
+			'alert-type' => 'success',
+		]);
+    }
+
+	private function itemMissing()
+	{
+		return Redirect::route('admin.category')->with([
+			'message'    => 'That item no longer exists.',
+			'alert-type' => 'warning',
+		]);
+	}
+
+
 	public function getModalDelete($id = null)
-    {	
-		$model = 'Category';
+    {
+		$model = 'Item';
 		$confirm_route = $error = null;
 		$branch= Category::where('id', $id)->first();
 		if (empty($branch)) {
@@ -310,12 +241,21 @@ class CategoryController extends Controller
 
 	public function destroy($id)
 	{
-		$branch = Category::find($id);
-		$res=$branch->delete();
-		return Redirect::route('admin.category');
+		$item = Category::find($id);
+		if(!$item)
+		{
+			return $this->itemMissing();
+		}
+		$item->delete();
+
+		return Redirect::route('admin.category')->with([
+			'message'    => 'Item deleted successfully.',
+			'alert-type' => 'success',
+		]);
 	}
-	
-	
+
+
+
 	public function setorderlist()
 	{
 		$header=Category::get();

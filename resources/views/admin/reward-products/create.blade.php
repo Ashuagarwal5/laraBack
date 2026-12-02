@@ -73,7 +73,7 @@
                             <textarea class="form-control" name="description" rows="5" placeholder="Enter full product details">{{ old('description', isset($data) ? $data->description : '') }}</textarea>
                         </div>
 
-                        <div class="form-group col-sm-6">
+                        <div class="form-group col-sm-12 col-md-6">
                             <label>Product Image {{ isset($data) ? '' : '*' }}</label>
                             <input type="file" class="form-control" name="image" accept="image/jpeg,image/png,image/gif">
                             @if(isset($data) && $data->image)
@@ -81,17 +81,17 @@
                             @endif
                         </div>
 
-                        <div class="form-group col-sm-2">
+                        <div class="form-group col-sm-4 col-md-2">
                             <label>Stock</label>
                             <input type="number" min="0" class="form-control input-sm" name="stock" value="{{ old('stock', isset($data) ? $data->stock : '') }}" placeholder="Leave blank for unlimited">
                         </div>
 
-                        <div class="form-group col-sm-2">
+                        <div class="form-group col-sm-4 col-md-2">
                             <label>Sort Order</label>
                             <input type="number" min="0" class="form-control input-sm" name="sort_order" value="{{ old('sort_order', isset($data) ? $data->sort_order : 0) }}">
                         </div>
 
-                        <div class="form-group col-sm-2">
+                        <div class="form-group col-sm-4 col-md-2">
                             <label>Status *</label>
                             <select name="status" class="form-control input-sm">
                                 <option value="1" {{ (string) old('status', isset($data) ? (int) $data->status : 1) === '1' ? 'selected' : '' }}>Active</option>

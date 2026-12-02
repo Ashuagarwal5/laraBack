@@ -71,7 +71,8 @@ class CodespurController extends Controller {
 				$total_redeem_point = Products::sum('reward_points');
 				$total_earn_point = CustomerPoints::where('transaction_type','Earn')->sum('point');
 				$total_redeem_point_earned = CustomerPoints::where('transaction_type','Redeem')->sum('point');
-				$balanceTotal = $total_earn_point - $total_redeem_point_earned;
+				$total_revoked_point = CustomerPoints::where('transaction_type','Revoke')->sum('point');
+				$balanceTotal = $total_earn_point - $total_redeem_point_earned - $total_revoked_point;
 				
 				// Redeem $balanceTotal
 				$enquries = ContactUs::count();
@@ -105,22 +106,18 @@ class CodespurController extends Controller {
 
 	}
 	public function userChart() {
-	
-		$date = time();
-		$current_date = date('Y-m-d h:i:s', $date);
 
-		$cd = explode('-', $current_date);
-		$cd[2] = 1;
+		// Registrations per day for the last 30 days (today included)
+		$from = \Carbon\Carbon::now()->subDays(29)->startOfDay();
 
-		$firstdate = implode('-', $cd);
-
-		$data = User::select(['id', 'created_at'
-			, (DB::raw("COUNT(created_at) as count"))
-			, DB::raw("DATE_FORMAT(`tbl_users`.created_at,'%d') as add_date"),
+		$data = User::select([
+			DB::raw("DATE(created_at) as reg_date"),
+			DB::raw("COUNT(*) as count"),
+			DB::raw("DATE_FORMAT(created_at,'%d %b') as add_date"),
 		])
-			->where('created_at', '>=', $firstdate)
-			->orderBy('created_at', 'desc')
-			->groupBy(DB::raw("DAYOFYEAR(created_at) < DAYOFYEAR(CURDATE()) , DAYOFYEAR(created_at)"))
+			->where('created_at', '>=', $from)
+			->groupBy(DB::raw("DATE(created_at)"), DB::raw("DATE_FORMAT(created_at,'%d %b')"))
+			->orderBy('reg_date', 'asc')
 			->get();
 
 		return json_encode(array('status' => "success", 'detail' => $data));
@@ -196,11 +193,29 @@ class CodespurController extends Controller {
 		$activity->event = $input['event'];
 		$activity->event_date = $input['event_date'];
 		$activity->event_type = $input['event_type'];
-		$activity->slug = str_slug($input['event'] . ' ' . $input['event_type']);
+		$activity->slug = \Illuminate\Support\Str::slug($input['event'] . ' ' . $input['event_type']);
 		$activity->save();
 		$data = ActivityCalendar::all();
 		return json_encode(array('status' => "Success", 'content' => $data));
 
+	}
+	public function updateActivity(Request $request, $id) {
+		$input = $request->validate([
+			'event' => 'required|max:255',
+			'event_date' => 'required|date',
+			'event_type' => 'required|in:primary,success,info,warning,danger,default',
+		]);
+		$activity = ActivityCalendar::findOrFail($id);
+		$activity->event = $input['event'];
+		$activity->event_date = $input['event_date'];
+		$activity->event_type = $input['event_type'];
+		$activity->slug = \Illuminate\Support\Str::slug($input['event'] . ' ' . $input['event_type']);
+		$activity->save();
+		return json_encode(array('status' => "Success", 'content' => ActivityCalendar::all()));
+	}
+	public function deleteActivity($id) {
+		ActivityCalendar::findOrFail($id)->delete();
+		return json_encode(array('status' => "Success", 'content' => ActivityCalendar::all()));
 	}
 	public function loadCalendarData() {
 		$data = ActivityCalendar::all();

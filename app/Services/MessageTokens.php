@@ -1,5 +1,7 @@
 <?php namespace App\Services;
 
+use App\Dealer;
+use App\User;
 use App\WebsiteSetting;
 
 /**
@@ -56,6 +58,7 @@ class MessageTokens {
 				'{points}'          => 'Points In This Transaction',
 				'{points_spent}'    => 'Points Spent On Redemption',
 				'{points_per_unit}' => 'Points Per Unit',
+				'{qr_value}'        => 'QR Value (points revoked by QR value)',
 			],
 			'Redemption Request' => [
 				'{request_id}'      => 'Redemption Request Id (whole request)',
@@ -129,6 +132,7 @@ class MessageTokens {
 		// Every product line of one app request; just the one claim otherwise.
 		$claims   = !empty($context['claims']) ? $context['claims'] : ($claim ? [$claim] : []);
 		$settings = WebsiteSetting::getGeneralSetting();
+		$dealer   = self::dealer($claim, $userData);
 
 		$values = [
 			// --- Customer -------------------------------------------------
@@ -151,6 +155,7 @@ class MessageTokens {
 			// --- Points ---------------------------------------------------
 			'{points_added}'    => $point,
 			'{points}'          => $point,
+			'{qr_value}'        => isset($context['qr_value']) ? $context['qr_value'] : null,
 			'{points_spent}'    => self::pick($claim, 'points_spent', $point),
 			'{points_per_unit}' => self::pick($claim, 'points_per_unit'),
 
@@ -178,15 +183,15 @@ class MessageTokens {
 			'{tracking_number}' => self::pick($claim, 'tracking_number'),
 
 			// --- Dealer ---------------------------------------------------
-			'{dealer_name}'    => self::pick($claim, 'dealer_name'),
-			'{dealer_mobile}'  => self::pick($claim, 'dealer_mobile'),
-			'{dealer_address}' => self::pick($claim, 'dealer_address'),
-			'{dealer_city}'    => self::pick($claim, 'dealer_city'),
-			'{dealer_pincode}' => self::pick($claim, 'dealer_pincode'),
+			'{dealer_name}'    => self::pick($dealer, 'dealer_name'),
+			'{dealer_mobile}'  => self::pick($dealer, 'dealer_mobile'),
+			'{dealer_address}' => self::pick($dealer, 'dealer_address'),
+			'{dealer_city}'    => self::pick($dealer, 'dealer_city'),
+			'{dealer_pincode}' => self::pick($dealer, 'dealer_pincode'),
 			'{dealer_full_address}' => self::join([
-				self::pick($claim, 'dealer_address'),
-				self::pick($claim, 'dealer_city'),
-				self::pick($claim, 'dealer_pincode'),
+				self::pick($dealer, 'dealer_address'),
+				self::pick($dealer, 'dealer_city'),
+				self::pick($dealer, 'dealer_pincode'),
 			]),
 
 			// --- Company --------------------------------------------------
@@ -212,6 +217,35 @@ class MessageTokens {
 		}
 
 		return $values;
+	}
+
+	/**
+	 * The dealer a message is about. A redemption keeps the dealer counter as
+	 * it was when claimed; events without a claim (welcome, profile approval,
+	 * new customer...) use the dealer linked to the customer now. Returns an
+	 * object with the claim's dealer_* property names, or null.
+	 */
+	protected static function dealer($claim, $userData)
+	{
+		if ($claim) {
+			return $claim;
+		}
+
+		$dealerId = self::pick($userData, 'dealer_id');
+		if (empty($dealerId)) {
+			return null;
+		}
+
+		$record  = Dealer::where('user_id', $dealerId)->first();
+		$account = User::where('id', $dealerId)->first();
+
+		return (object) [
+			'dealer_name'    => self::pick($record, 'dealer_name', self::pick($account, 'full_name')),
+			'dealer_mobile'  => self::pick($record, 'mobile_no', self::pick($account, 'mobileno')),
+			'dealer_address' => self::pick($record, 'address'),
+			'dealer_city'    => self::pick($record, 'city'),
+			'dealer_pincode' => self::pick($record, 'pincode'),
+		];
 	}
 
 	/**

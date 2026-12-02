@@ -189,8 +189,10 @@
     }
     set_table(fullname,mobileno,dealer_id);
     function set_table(fullname,mobileno,dealer_id){
-      var route= "{{ route('admin.user.data') }}?fullname="+fullname+"&mobileno="+mobileno+"&dealer_id="+dealer_id;
-      var route_for_export="{{route('export.user')}}?fullname="+fullname+"&mobileno="+mobileno+"&dealer_id="+dealer_id;
+      // Encoded, so a name containing & or # is searched for as typed.
+      var filters = "?fullname="+encodeURIComponent(fullname)+"&mobileno="+encodeURIComponent(mobileno)+"&dealer_id="+encodeURIComponent(dealer_id);
+      var route= "{{ route('admin.user.data') }}"+filters;
+      var route_for_export="{{route('export.user')}}"+filters;
       $('.export_button').attr('href',route_for_export);
       var table = $('#table_news').DataTable({
         buttons: [ 'copy', 'csv', 'excel' ],

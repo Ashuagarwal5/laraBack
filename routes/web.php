@@ -41,7 +41,7 @@ Route::get('view-image/{name}', array('as' => 'products.view.images', 'uses' => 
  * 200x50 was served at its natural size and covered the page. Resized copies
  * are cached under uploads/.thumbs so the scaling happens once per size.
  */
-Route::get('uploads/{path}', function ($path) {
+$serveUpload = function ($path, $allowPrivate) {
 	// Pull the CImage sizing prefix off the front: uploads/{w}/{h}/{opts}/real/path.png
 	$width = $height = null;
 	if (preg_match('#^(\d+)/(\d+)/(?:[A-Za-z0-9_=]+/)?#', $path, $m)) {
@@ -58,35 +58,53 @@ Route::get('uploads/{path}', function ($path) {
 		abort(404);
 	}
 
+	// Customer documents and payment screenshots are for signed-in admins only.
+	// Judged on where the file really is (resized copies included), not on the
+	// address that was typed.
+	$relative = str_replace('\\', '/', substr($full, strlen($root) + 1));
+	$private = (bool) preg_match('#^(?:\.thumbs/\d+x\d+/)?(?:documents|PaymentScreenshot)/#i', $relative);
+	if ($private && !$allowPrivate) {
+		abort(404);
+	}
+
 	$headers = array('Cache-Control' => 'public, max-age=86400');
+	$send = function ($file) use ($headers, $private) {
+		$response = response()->file($file, $headers);
+		if ($private) {
+			$response->setPrivate();
+			$response->headers->set('Cache-Control', 'private, no-store');
+		}
+		return $response;
+	};
 
 	if (!$width || !$height || !function_exists('imagecreatetruecolor')) {
-		return response()->file($full, $headers);
+		return $send($full);
 	}
 
 	$info = @getimagesize($full);
 	if ($info === false) {
-		return response()->file($full, $headers);
+		return $send($full);
 	}
 
 	// Already within the requested box - no point rewriting it.
 	if ($info[0] <= $width && $info[1] <= $height) {
-		return response()->file($full, $headers);
+		return $send($full);
 	}
 
 	$cached = storage_path('app/uploads/.thumbs/'.$width.'x'.$height.'/'.$path);
 	if (is_file($cached) && filemtime($cached) >= filemtime($full)) {
-		return response()->file($cached, $headers);
+		return $send($cached);
 	}
 
 	switch ($info[2]) {
 		case IMAGETYPE_JPEG: $src = @imagecreatefromjpeg($full); break;
 		case IMAGETYPE_PNG:  $src = @imagecreatefrompng($full); break;
 		case IMAGETYPE_GIF:  $src = @imagecreatefromgif($full); break;
+		case IMAGETYPE_WEBP: $src = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($full) : false; break;
 		default: $src = false;
 	}
 	if ($src === false) {
-		return response()->file($full, $headers);
+		return $send($full);
 	}
 
 	// Fit inside the box, keeping the aspect ratio.
@@ -95,7 +113,7 @@ Route::get('uploads/{path}', function ($path) {
 	$newHeight = max(1, (int) round($info[1] * $ratio));
 
 	$dst = imagecreatetruecolor($newWidth, $newHeight);
-	if ($info[2] === IMAGETYPE_PNG || $info[2] === IMAGETYPE_GIF) {
+	if ($info[2] === IMAGETYPE_PNG || $info[2] === IMAGETYPE_GIF || $info[2] === IMAGETYPE_WEBP) {
 		imagealphablending($dst, false);
 		imagesavealpha($dst, true);
 		imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 0, 0, 0, 127));
@@ -107,12 +125,38 @@ Route::get('uploads/{path}', function ($path) {
 		case IMAGETYPE_JPEG: imagejpeg($dst, $cached, 90); break;
 		case IMAGETYPE_PNG:  imagepng($dst, $cached); break;
 		case IMAGETYPE_GIF:  imagegif($dst, $cached); break;
+		case IMAGETYPE_WEBP: imagewebp($dst, $cached, 90); break;
 	}
 	imagedestroy($src);
 	imagedestroy($dst);
 
-	return response()->file(is_file($cached) ? $cached : $full, $headers);
-})->where('path', '.*');
+	return $send(is_file($cached) ? $cached : $full);
+};
+
+// Private folders: needs an admin or sub-admin sign-in (with the 60 minute limit).
+// Declared first, so it takes these addresses before the public route does.
+Route::get('uploads/{path}', function ($path) use ($serveUpload) {
+	return $serveUpload($path, true);
+})->where('path', '(?:.*/)?(?:documents|PaymentScreenshot)/[^/]+')
+	->middleware('SentinelAdmin')
+	->withoutMiddleware(array(\App\Http\Middleware\Currency::class))
+	->name('uploads.private');
+
+// Everything else stays public, and refuses private files however they are asked for
+Route::get('uploads/{any}', function ($any) use ($serveUpload) {
+	return $serveUpload($any, false);
+})->where('any', '.*')
+	// A picture needs no session, cookies or currency. The currency check calls an
+	// outside lookup service twice for every visitor without a session - and the
+	// app has none - so each picture waited seconds for it.
+	->withoutMiddleware(array(
+		\App\Http\Middleware\Currency::class,
+		\Illuminate\Session\Middleware\StartSession::class,
+		\Illuminate\View\Middleware\ShareErrorsFromSession::class,
+		\App\Http\Middleware\VerifyCsrfToken::class,
+		\Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+		\App\Http\Middleware\EncryptCookies::class,
+	));
 
 Route::get('store/{slug}', array('as' => 'prduct.info',
 	'uses' => 'HomeController@product_info'));
@@ -150,7 +194,7 @@ Route::get('uk', array('as' => 'page.blog', 'uses' => 'UkController@index'));
 Route::get('blog/{slug}', array('as' => 'page.blog.description', 'uses' => 'HomeController@blog_description'));
 Route::post('post/blog-reply', array('as' => 'post.blog-reply', 'uses' => 'HomeController@store_blog_reply'));
 
-Route::get('clear-cache', array('as' => 'clear-cache', 'uses' => 'HomeController@clearCache'));
+Route::get('clear-cache', array('as' => 'clear-cache', 'middleware' => 'SentinelAdmin', 'uses' => 'HomeController@clearCache'));
 Route::post('/api', array('as' => 'api.index', 'uses' => 'ApiController@index'));
 Route::get('/api', array('as' => 'api.index', 'uses' => 'ApiController@index'));
 Route::post('/api/checkresp', array('as' => 'api.checkresp', 'uses' => 'ApiController@checkresp'));
@@ -243,7 +287,7 @@ Route::get('/cpmin/signin', array('as' => 'admin.signin', 'uses' => 'Admin\Admin
 Route::post('/cpmin/signin', array('as' => 'admin.signin', 'uses' => 'Admin\AdminAuthController@postSignin'));
 Route::post('/cpmin/forgot-password', array('as' => 'admin.forgot.password', 'uses' => 'Admin\AdminAuthController@postForgotPassword'));
 
-Route::group(array('prefix' => 'task'), function () {
+Route::group(array('prefix' => 'task', 'middleware' => 'SentinelAdmin'), function () {
 	Route::post('create', 'Admin\TaskController@store');
 	Route::get('data', 'Admin\TaskController@data');
 	Route::post('{task}/edit', 'Admin\TaskController@update');
@@ -289,6 +333,8 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 		Route::get('{id}/confirm-delete', array('as' => 'admin.reward-products.confirm-delete', 'uses' => 'Admin\RewardProductController@getModalDelete'));
 		Route::get('{id}/destroy', array('as' => 'admin.reward-products.destroy', 'uses' => 'Admin\RewardProductController@destroy'));
 	});
+	Route::post('update-activity/{id}', array('as' => 'update-activity', 'uses' => 'Admin\CodespurController@updateActivity'));
+	Route::post('delete-activity/{id}', array('as' => 'delete-activity', 'uses' => 'Admin\CodespurController@deleteActivity'));
 	Route::post('add-activity', array('as' => 'add-activity', 'uses' => 'Admin\CodespurController@addActivity'));
 	Route::get('loadCalendarJson', array('as' => 'load.calendar.data', 'uses' => 'Admin\CodespurController@loadCalendarData'));
 
@@ -305,8 +351,8 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 	Route::get('/customer-point-history-data', array('as' => 'admin.customer.point.history.data', 'uses' => 'Admin\CustomerPointsController@customer_point_history_data'));
 	
 	
-	Route::get('customer-points/exportExcel', array('as' => 'admin.customer.point.export', 'uses' => 'Admin\CustomerPointsController@exportExcel'));	
-	
+	Route::get('customer-points/exportExcel', array('as' => 'admin.customer.point.export', 'uses' => 'Admin\CustomerPointsController@exportExcel'));
+
 	Route::get('/customer-rewards', array('as' => 'admin.customer.rewards', 'uses' => 'Admin\CustomerPointsController@customer_rewards'));
 	Route::get('/customer-rewards/add', array('as' => 'admin.customer.rewards.add', 'uses' => 'Admin\CustomerPointsController@customer_rewards_add'));
 	Route::get('/customer-rewards-edit/{id}', array('as' => 'admin.customer.rewards.edit', 'uses' => 'Admin\CustomerPointsController@customer_rewards_add'));
@@ -387,8 +433,9 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 
 
 
-		Route::get('rewardadd/{userid}', array('as' => 'admin.user.reward.add', 'uses' => 'Admin\UserController@rewardAdd'));
-		Route::post('rewardadd/{userid}', array('as' => 'admin.user.reward.add', 'uses' => 'Admin\UserController@rewardAddSave'));	
+		Route::post('points/{userid}/check-qr', array('as' => 'admin.user.points.check', 'uses' => 'Admin\PointAdjustmentController@checkQr'));
+		Route::post('points/{userid}/add', array('as' => 'admin.user.points.add', 'uses' => 'Admin\PointAdjustmentController@add'));
+		Route::post('points/{userid}/revoke', array('as' => 'admin.user.points.revoke', 'uses' => 'Admin\PointAdjustmentController@revoke'));
 		Route::post('couponcheck', array('as' => 'admin.user.coupon.check', 'uses' => 'Admin\UserController@couponCheck'));
 		
 							
@@ -449,10 +496,6 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 		Route::get('create', array('as' => 'create.notifications', 'uses' => 'Admin\NotificationController@create'));
 		Route::post('create', array('as' => 'store.notifications', 'uses' => 'Admin\NotificationController@store'));
 		Route::get('show/{Id}', 'Admin\NotificationController@show');
-		Route::get('edit/{ID}', array('as' => 'update.notifications', 'uses' => 'Admin\NotificationController@create'));
-		Route::post('edit/{ID}', array('as' => 'updated.notifications', 'uses' => 'Admin\NotificationController@store'));
-		Route::get('{id}/confirm-delete', array('as' => 'confirm-delete.notifications', 'uses' => 'Admin\NotificationController@getModalDelete'));
-		Route::get('destroy/{id}', array('as' => 'delete.notifications', 'uses' => 'Admin\NotificationController@destroy'));
 	});
 
 
@@ -872,6 +915,13 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 		Route::get('show/{id}', array('as' => 'show/page-banner', 'uses' => 'Admin\BannerController@view'));
 	});
 	
+	//===================================== App home slider ===============//
+	Route::group(array('prefix' => 'app-slider'), function () {
+		Route::get('/', array('as' => 'admin.app-slider', 'uses' => 'Admin\AppSliderController@index'));
+		Route::post('/', array('as' => 'admin.app-slider.store', 'uses' => 'Admin\AppSliderController@store'));
+		Route::post('{id}/delete', array('as' => 'admin.app-slider.delete', 'uses' => 'Admin\AppSliderController@destroy'));
+	});
+
 	//===================================== Infbox ========================//
 	Route::group(array('prefix' => 'infobox'), function () {
 		Route::get('/', array('as' => 'admin.infobox', 'uses' => 'Admin\InfoboxController@index'));
@@ -973,7 +1023,6 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 	Route::group(array('prefix' => 'reward-claims'), function () {
 		Route::get('/', array('as' => 'admin.reward-claims', 'uses' => 'Admin\RewardClaimController@index'));
 		Route::get('approved-list', array('as' => 'admin.reward-claims.approved.list', 'uses' => 'Admin\RewardClaimController@approvedList'));
-		Route::get('dispatched-list', array('as' => 'admin.reward-claims.dispatched.list', 'uses' => 'Admin\RewardClaimController@dispatchedList'));
 		Route::get('delivered-list', array('as' => 'admin.reward-claims.delivered.list', 'uses' => 'Admin\RewardClaimController@deliveredList'));
 		Route::get('rejected-list', array('as' => 'admin.reward-claims.rejected.list', 'uses' => 'Admin\RewardClaimController@rejectedList'));
 		Route::get('data/{status?}', array('as' => 'admin.reward-claims.data', 'uses' => 'Admin\RewardClaimController@data'));

@@ -93,12 +93,12 @@ $bonusRewardRecord= DB::select('SELECT * FROM `tbl_customer_rewards` WHERE '.$cu
 		if(empty($id))
 		{
 		   $rules['image']			= "required";
-		   $rules['image']			= "mimes:jpg,jpeg,png";
+		   $rules['image']			= "mimes:jpg,jpeg,png,webp";
 		}
 		else
 		{
 			if($request->image)
-		      $rules['image']	    = "mimes:jpg,jpeg,png";
+		      $rules['image']	    = "mimes:jpg,jpeg,png,webp";
 		}
 
 		$errorMsg						= "Opps ! Please fill required fields.";

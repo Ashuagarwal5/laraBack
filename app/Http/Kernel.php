@@ -65,5 +65,6 @@ class Kernel extends HttpKernel
         'SentinelSalesOfficer' => \App\Http\Middleware\SentinelSalesOfficer::class,
         //  'SentinelSeller' => \App\Http\Middleware\SentinelSeller::class,
         'SentinelApi' => \App\Http\Middleware\SentinelApi::class,
+        'ApiToken' => \App\Http\Middleware\ApiToken::class,
     ];
 }

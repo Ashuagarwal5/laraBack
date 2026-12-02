@@ -68,7 +68,8 @@ class Products extends  EloquentUser
 	} else {
 		$category = null;
 	}
-	echo $data->product_title .'&nbsp;'. $category->category_name;
+	// The QR code or its item may have been deleted since.
+	echo ($data ? $data->product_title : '') .'&nbsp;'. ($category ? $category->category_name : '');
    }
     
    public static function productMeasurements($PRDID)
@@ -119,6 +120,12 @@ class Products extends  EloquentUser
 				{
 					$status = 'error';
 					$msg = 'This QR Code already used.';
+				}
+				// Points revoked by the admin are not given back by scanning again.
+				elseif(CustomerPoints::where('user_id',$params['user_id'])->where('transaction_type','Revoke')->where('qr_value',$product->qr_value)->exists())
+				{
+					$status = 'error';
+					$msg = 'Points of this QR Code were revoked from your account. Please contact support.';
 				}
 				else
 				{

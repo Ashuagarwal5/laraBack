@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Storage;
 use Redirect;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\UsersExport;
+use App\Exports\CustomersExport;
 use Cartalyst\Sentinel\Native\Facades\Sentinel;
 use Validator;
 use View;
@@ -269,7 +270,16 @@ class UserController extends Controller
         return view('admin.' . $this->folder_name . '.list', compact('PARENT_ID', 'manager_name', 'route_create', 'route_data','dealer'));
     }
 
-    public function data(Request $request)
+    /** "Export Customer Data": the customers matching the search boxes, as Excel. */
+    public function exportExcel(Request $request)
+    {
+        $customers = $this->customerList($request)->orderBy('users.id', 'desc');
+
+        return Excel::download(new CustomersExport($customers), 'Customers-'.date('d-m-Y').'.xlsx');
+    }
+
+    /** Customers matching the search boxes, shared by the table and the export. */
+    private function customerList(Request $request)
     {
         $data = app_modal::select(['users.*', 'dealers.dealer_name',DB::raw("DATE_FORMAT(tbl_users.created_at,'%d %M  %y') as add_date")]);
         $data =	$data->leftjoin('role_users', 'role_users.user_id', '=', 'users.id');
@@ -288,8 +298,13 @@ class UserController extends Controller
         if (!empty($request->dealer_id)) {
             $temp = $temp->where('dealers.id', $request->dealer_id);
         }
-        $temp = $temp->orderBy('id', 'desc');
-        $data = $temp->get();
+
+        return $temp;
+    }
+
+    public function data(Request $request)
+    {
+        $data = $this->customerList($request)->orderBy('id', 'desc')->get();
 
         /*	This commented code is related to User Active Inactive Block and Unbloc==#
             @if($status=="Active")
@@ -742,175 +757,29 @@ class UserController extends Controller
     public function rewards(Request $request, $ID, $Type=null)
     {
         $manager_name = $this->manager_name;
-        $user = app_modal::select('full_name')->where('id', $ID)->first();
-        $points = CustomerPoints::select('customer_points.*');
-        $points = $points->where('customer_points.user_id', $ID);
-        if ($Type=='Earn') {
-            $points = $points->where('customer_points.transaction_type', 'Earn');
+        $user = app_modal::select('full_name', 'mobileno')->where('id', $ID)->first();
+        $type = in_array($Type, array('Earn', 'Redeem', 'Revoke'), true) ? $Type : 'All';
+        $points = CustomerPoints::select('customer_points.*')->where('customer_points.user_id', $ID);
+        if ($type !== 'All') {
+            $points->where('customer_points.transaction_type', $type);
         }
-        if ($Type=='Redeem') {
-            $points = $points->where('customer_points.transaction_type', 'Redeem');
-        }
-        if ($request->qr_value!='') {
-            $points = $points->where('customer_points.qr_value', $request->qr_value);
-        }
-        if ($request->reward_points!='') {
-            $points = $points->where('customer_points.point', $request->reward_points);
-        }
-        if ($request->transaction_type!='') {
-            $points = $points->where('customer_points.transaction_type', $request->transaction_type);
-        }
+        // The table on the page sorts, searches and pages these.
         $points = $points->orderBy('customer_points.id', 'desc')->get();
-        //echo "<pre>";
-        //print_r($points);
-        //die();
+        // How many entries each filter chip leads to.
+        $typeCounts = CustomerPoints::where('user_id', $ID)->groupBy('transaction_type')
+            ->select('transaction_type', DB::raw('COUNT(*) as total'))
+            ->pluck('total', 'transaction_type');
         $pointBalance = CustomerPoints::getUserBalance($ID);
-        return View('admin.' . $this->folder_name . '.rewards', compact('user', 'manager_name', 'points', 'pointBalance', 'ID'));
-    }
-
-    public function rewardAdd($USERID=null)
-    {
-        $manager_name = $this->manager_name;
-        $refURL = explode('/', $_SERVER['HTTP_REFERER']);
-        $redirect =  end($refURL);
-        // dd($redirect);
-        $data = null;
-        $user = app_modal::select('full_name')->where('id', $USERID)->first();
-        // dd($user);
-        $saveURL = route('admin.user.reward.add', $USERID);
-        // $prdData = Products::Select('*')->get();
-        // return View('admin.' . $this->folder_name . '.rewardedit', compact('user', 'manager_name', 'data', 'saveURL', 'prdData'));
-        return View('admin.' . $this->folder_name . '.rewardedit', compact('user', 'data', 'saveURL'));
-    }
-
-    public function rewardAddSave(Request $request, $USERID=null)
-    {
-        // echo "<pre>";print_r();die;
-        $rules['transaction_type'] = 'required';
-        $type1 = $request->transaction_type;
-        if ($type1 == "Earn") {
-            $rules['transaction_type'] = 'required';
-            $rules['qr_value'] = 'required';
-            $rules['point'] = 'required';
-        } elseif ($type1 == "Redeem") {
-            $rules['transaction_type'] = 'required';
-            $rules['point'] = 'required';
-        }
-
-        $input = Input::all();
-
-        $qrerror = '';
-        $pointBalance = CustomerPoints::getUserBalance($USERID);
-        if ($input['transaction_type']=='Earn') {
-            #===Check if this QR Value not find in the product database=====#
-            $prdData = Products::select('id', 'used_status', 'reward_points')->where('qr_value', $input['qr_value'])->first();
-            if ($prdData) {
-                if ($prdData->used_status == 'Yes') {
-                    $qrerror = 'This QR Code is Already Used';
-                } else {
-                    if ($prdData->reward_points != $request->point) {
-                        $qrerror = 'This Reward Point Value is not assigned to this Qr Code';
-                    } else {
-                        $prdData->used_status = "Yes";
-                        $prdData->save();
-                        $input['product_id'] = $prdData->id;
-                    }
-                }
-            } else {
-                $qrerror = 'Invalid Coupon Number';
-            }
-            // if(!isset($prdData)){
-            // 	$qrerror = 	'Invalid QR Code';
-            // }
-            // else{
-            // 	$input['product_id'] = $prdData->id;
-            // }
-        } else {
-            #=====In Case of Redeem Points=========================#
-
-            if (round($pointBalance['balance']) >= $request->point) {
-                $input['coupon_no'] = null;
-                $input['qr_value'] = null;
-                $input['product_id'] = null;
-            } else {
-                $qrerror = 'You Have Only '.round($pointBalance['balance']).' Balance Point';
-            }
-        }
-
-        $errorMsg = "Opps ! Some Error Occured. Please Try Again.";
-        $validator = Validator::make($input, $rules);
-
-        if (!empty($qrerror)) {
-            $errorMsg = $errorMsg.'<br/>'.$qrerror;
-        }
-        if ($validator->fails() ||  $qrerror!='') {
-            return response()->json(['errorArray' => $validator->errors(), 'error_msg' => $errorMsg, 'slideToTop' => 'yes']);
-        }
-        #=========Query for insert=================================#
-        #=====Update Current Points========#
-
-        if ($input['transaction_type']=='Earn') {
-            $currentPoints 	= $pointBalance['balance']+$input['point'];
-            $description = 'Reward Point-QR Scan (Admin)';
-        }
-        if ($input['transaction_type']=='Redeem') {
-            $currentPoints = $pointBalance['balance']-$input['point'];
-            $description = 'Redeemed by Admin';
-        }
-
-
-        DB::table('customer_points')->insert(
-            array(
-                'point'            => $input['point'],
-                'qr_value'         => $input['qr_value'],
-                'product_id'       => $input['product_id'],
-                'user_id'          => $USERID,
-                'transaction_type' => $input['transaction_type'],
-                'current_points'   => $currentPoints,
-                'description'      => $description,
-                'added_from'	   => 'admin',
-            )
-        );
-	
-		//============Check if User is applicable for bonus points if yes then award bonus points============#
-			CustomerPoints::checkAwardBonusPoints($USERID, $currentPoints);
-		//===================================================================================================#
-     
-        #============== Push Notification =========================#
-        $user         =app_modal::select('id', 'full_name')->where('id', $USERID)->first();
-        $notification ="Dear ".($user->full_name ?? 'User').",\n".$input['point']." Reward Points Added successfully to you wallet.";
-        DB::table('notifications')->insert([
-            'user_id'     => $user->id,
-            'title'       => 'Reward Details',
-            'description' => $notification,
-            'type'        => Sentinel::findById($USERID)->roles[0]['slug'],
-            'image'       => $input['transaction_type'].'.png',
-            'status'      => 'Pending',
-            'created_at'  => date('Y-m-d H:i:s'),
-            'updated_at'  => date('Y-m-d H:i:s')
-        ]);
-        if ($type1 == "Earn") {
-            $type = "Add Points";
-            $point = $request->point;
-        }
-        if ($type1 == "Redeem") {
-            $type = "Redeem Points";
-            $point = $request->point;
-        }
-        $id = $USERID;
-        $output = SendMessage::getSendMessage($type, $id, $point);
-        #=========Response Return =============
-        $messgae = 'Points Add Successfully';
-        $output['status'] = 'success';
-        $output['success_msg'] = $messgae;
-        $output['msg'] = $messgae;
-        $output['msgHead'] = "Success ! ";
-        $output['msgType'] = "success";
-        $output['success'] = true;
-        $output['slideToTop'] = true;
-        $output['url'] = route('user.rewards', [$USERID,$input['redirect']]);
-
-        return response()->json($output);
+        // Entries since revoked, and who made each change.
+        $revokedIds = CustomerPoints::where('user_id', $ID)->where('transaction_type', 'Revoke')
+            ->whereNotNull('source_points_id')->pluck('source_points_id')->all();
+        $adminNames = DB::table('users')->whereIn('id', $points->pluck('admin_id')->filter()->unique())
+            ->get(array('id', 'full_name', 'email'))
+            ->mapWithKeys(function ($admin) {
+                return array($admin->id => $admin->full_name ?: $admin->email);
+            });
+        $canRevoke = Sentinel::inRole('admin');
+        return View('admin.' . $this->folder_name . '.rewards', compact('user', 'manager_name', 'points', 'pointBalance', 'ID', 'revokedIds', 'adminNames', 'canRevoke', 'type', 'typeCounts'));
     }
 
     public function rewardEdit($ID=null)
@@ -929,6 +798,9 @@ class UserController extends Controller
     {
         $input = Input::all();
         $data = CustomerPoints::select('id', 'user_id', 'coupon_no', 'point')->where('id', $ID)->first();
+        if (CustomerPoints::isPartOfRevoke($ID)) {
+            return response()->json(['errorArray' => [], 'error_msg' => 'This entry is part of a revoke and cannot be changed.', 'slideToTop' => 'yes']);
+        }
         $rules['point'] = 'required';
         $rules['transaction_type'] = 'required';
         if ($input['transaction_type']=='Earn') {
@@ -1223,6 +1095,9 @@ class UserController extends Controller
         $refURL = explode('/', $_SERVER['HTTP_REFERER']);
         $redirect =  end($refURL);
         $point = CustomerPoints::where('id', $id)->first();
+        if (CustomerPoints::isPartOfRevoke($id)) {
+            return redirect()->back()->with(['message' => 'This entry is part of a revoke and cannot be deleted.', 'alert-type' => 'error']);
+        }
         #============== Push Notification =====================
         $user         =app_modal::select('id', 'full_name')->where('id', $point->user_id)->first();
         $notification ="Dear ".($user->full_name ?? 'User').",\n".$point->point." Reward Points has been deleted, Please check your wallet.";

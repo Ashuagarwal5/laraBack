@@ -71,7 +71,6 @@
 @section('footer_scripts')
     <script type="text/javascript" src="{{ asset('assets/vendors/datatables/js/jquery.dataTables.js') }}"></script>
     <script type="text/javascript" src="{{ asset('assets/vendors/datatables/js/dataTables.bootstrap.js') }}"></script>
-     <script src="{{ asset('assets/admin/js/toastr.min.js') }}" type="text/javascript"></script>
     <script>
         $(function() {
             var table = $('#table1').DataTable({
@@ -125,10 +124,5 @@
         }
 
     </script>
-<script>
-$(document).ready(function(){
-	toastr[response.msgType](response.msg, response.msgHead); 
-	});
-</script>
 
 @stop

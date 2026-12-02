@@ -117,8 +117,7 @@ class QrCodeGeneratorJobs implements ShouldQueue
                 }
         } catch (Throwable $th) {
             echo $th;
-            $this->history->errorlog=$th;
-            $this->history->ended("PHP Error");
+            $this->history->errorlog=substr($th->getMessage(), 0, 255);
             $this->history->save();
         }
     }
@@ -143,8 +142,7 @@ class QrCodeGeneratorJobs implements ShouldQueue
             // Save it to a file
             $result->saveToFile($save_path);
         } catch (Throwable $th) {
-            $this->history->errorlog=$th;
-            $this->history->ended("PHP Error");
+            $this->history->errorlog=substr($th->getMessage(), 0, 255);
             $this->history->save();
         }
     }

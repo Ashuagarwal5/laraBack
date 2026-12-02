@@ -16,8 +16,11 @@ use Illuminate\Http\Request;
 #Route::middleware('auth:api')->get('/user', function (Request $request) {
     #return $request->user();
 #});
-Route::group(array('prefix' => 'v1','middleware' => 'SentinelApi'), function () {
-    
+// ApiToken protects every route here except the ones in its PUBLIC_ROUTES list.
+Route::group(array('prefix' => 'v1','middleware' => array('SentinelApi', 'ApiToken')), function () {
+
+    Route::post('logout', array('as' => 'v1.logout', 'uses' => 'ApiController@logout'));
+
     Route::get('settings', array('as' => 'v1.settings', 'uses' => 'ApiController@settings'));
     
     Route::post('login', array('as' => 'v1.login', 'uses' => 'ApiController@login'));

@@ -50,59 +50,39 @@ Category Manager    </h1>
 							  										  
                         </h3>
 				   <div class="pull-right">				
-					   <a href="{{URL::to("admin/category/sub-list/$parent_menu")}}" class="btn btn-sm btn-danger"><span class="btn-label">					   
+					   <a href="{{URL::to("cpmin/category/sub-list/$parent_menu")}}" class="btn btn-sm btn-danger"><span class="btn-label">					   
 							<i class="glyphicon glyphicon-chevron-left"></i>
 						</span><span style="margin-left:8px">Back</span></a>
                   </div>
              </div>
                     <div class="panel-body">
 							
-                        <form method="post" id="page-form" enctype="multipart/form-data" class="">
+						<form method="post" id="page-form" novalidate>
+							@csrf
 
-							<input type="hidden" name="_token" value="{{ csrf_token() }}" />
+							<div class="form-group {{ $errors->has('category_name') ? 'has-error' : '' }}">
+								<label for="category_name">Category Name <span class="text-danger" title="Required">*</span></label>
+								<input type="text" class="form-control" name="category_name" id="category_name" maxlength="255" value="{{ old('category_name', isset($data) ? $data->category_name : '') }}" placeholder="Enter category name">
+								@error('category_name')<span class="help-block">{{ $message }}</span>@enderror
+							</div>
+							<div class="form-group {{ $errors->has('cat_description') ? 'has-error' : '' }}">
+								<label for="cat_description">Category Description <small class="text-muted">(optional)</small></label>
+								<textarea class="form-control" name="cat_description" id="cat_description" rows="3" placeholder="Enter category description">{{ old('cat_description', isset($data) ? $data->cat_description : '') }}</textarea>
+								@error('cat_description')<span class="help-block">{{ $message }}</span>@enderror
+							</div>
 
-                          <div class="form-group has-success">
-                                <label for="validate-text">Category Name</label>
-                                <div class="input-group">
-                                    <input type="text" class="form-control" name="category_name" value="@if(isset($data->category_name)){{$data->category_name}}@else{{old('category_name')}}@endif" id="validate-text" placeholder="Enter Category Name">
-									<span class="input-group-addon success">
-											<span class="glyphicon glyphicon-ok"></span>
-									</span>
-                                </div>
-								<div class="has-error">
-									  {!! $errors->first('category_name', '<span class="help-block">:message</span>') !!}
-								</div>
-                            </div>  
-                            
-                             <div class="form-group has-success">
-                                <label for="validate-text">Category Description</label>
-                                <div class="input-group">
-									<textarea class="form-control" placeholder="Enter Category Description" name="cat_description">@if(isset($data->cat_description)){{$data->cat_description}}@else{{old('cat_description')}}@endif</textarea>
-									<span class="input-group-addon success">
-											<span class="glyphicon glyphicon-ok"></span>
-									</span>
-                                </div>
-								<div class="has-error">
-									  {!! $errors->first('cat_description', '<span class="help-block">:message</span>') !!}
-								</div>
-                            </div>  
-                            
-                           
-                   			
-                   			
-                   							
 							<div class="col-md-12 mar-10">
 								<div class="col-xs-4 col-md-4"></div>
 								<div class="col-xs-4 col-md-2">
-                                   <button type="submit"  class="btn btn-primary btn-block btn-md submit">
+									<button type="submit" class="btn btn-primary btn-block btn-md submit">
 										Save
 									</button>
 								</div>
 								<div class="col-xs-4 col-md-2">
-									<a class="btn btn-warning btn-block btn-md" href="{{URL::to("admin/category/sub-list/$parent_menu")}}">Cancel</a>
+									<a class="btn btn-warning btn-block btn-md" href="{{URL::to("cpmin/category/sub-list/$parent_menu")}}">Cancel</a>
 								</div>
-                            </div>
-                       </form>
+							</div>
+						</form>
            
            
                 </div>
@@ -114,11 +94,13 @@ Category Manager    </h1>
 </section>
 @stop
 @section('footer_scripts')
-
-<script src="{{asset('assets/vendors/tinymce/tinymce.min.js')}}" type="text/javascript"></script>
-    <script  src="{{ asset('assets/vendors/ckeditor/js/ckeditor.js') }}"  type="text/javascript"></script>
-    <script  src="{{ asset('assets/vendors/ckeditor/js/jquery.js') }}"  type="text/javascript" ></script>
-    <script  src="{{ asset('assets/vendors/ckeditor/js/config.js') }}"  type="text/javascript"></script>
-    <script  src="{{ asset('assets/js/pages/editor.js') }}"  type="text/javascript"></script>
-</script> 
-    @stop
+@if($errors->any())
+@php($errorHtml = implode('<br>', array_map('e', $errors->all())))
+<script>
+	// The toast script loads after this block, so wait for the page to be ready.
+	$(function () {
+		toastr.error({!! json_encode($errorHtml) !!}, 'Not saved');
+	});
+</script>
+@endif
+@stop

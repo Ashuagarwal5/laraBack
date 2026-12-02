@@ -4,6 +4,9 @@ namespace App;
 
 use DB;
 use App\Helpers\common;
+use App\Services\OtpGuard;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -14,6 +17,7 @@ use Cartalyst\Sentinel\Laravel\Facades\Activation;
 
 class User extends Authenticatable
 {
+    use HasApiTokens;
     use Notifiable;
     use SoftDeletes;
     protected $table = 'users';
@@ -85,10 +89,17 @@ class User extends Authenticatable
         else{
             $resend = null;
         }
-        //$verification_code = '0000';
+        $wait = OtpGuard::secondsUntilSend($mobileno);
+        if ($wait > 0) {
+            return [
+                'replyStatus'  => false,
+                'replyMessage' => 'Too many OTP requests for this number. Please try again in '.OtpGuard::waitText($wait).'.',
+            ];
+        }
+
         $verification_code = common::generateRandomNumber(4);
-        
-       
+
+
         //If User Exists the user will enter OTP and will be rediect to login else create new user====#
         $check_user = User::select('users.id', 'users.full_name', 'users.email', 'users.mobileno', 'roles.slug', 'users.user_type')
                         ->leftjoin('dealers','dealers.user_id','users.id')
@@ -108,13 +119,10 @@ class User extends Authenticatable
                 if ($check_user->slug == 'user')
                 {
                     $user = $check_user;
-                    if($resend)
+                    // The push token is saved only after the OTP is verified.
                     User::where('id', $check_user->id)->update(['verification_code' => $verification_code]);
-                    else
-                    User::where('id', $check_user->id)->update(['verification_code' => $verification_code, 'DeviceToken' => $DeviceToken]);
 
 
-                    
                     $user_status = 'Old';
                     $status = 'success';
                     $msg = 'User found Successfully';
@@ -132,6 +140,13 @@ class User extends Authenticatable
                     $status = 'error';
                     $msg = "Registration now allowed, Mobile number is registered as Sales Officer";
                 }
+                if (!in_array($check_user->slug, ['user', 'dealer', 'salesofficier']))
+                {
+                    $resend = false;
+                    $error = true;
+                    $status = 'error';
+                    $msg = "This mobile number cannot be used to sign in to the app";
+                }
             }
             else
             {
@@ -139,8 +154,9 @@ class User extends Authenticatable
                 $role = Sentinel::findRoleByName($user_type);
                
                 if ($role) {
-                    //$password = common::generateRandomNumber(6);
-                    $password = 123562;
+                    // App customers sign in by OTP. The password is random so
+                    // nobody can use it on the website.
+                    $password = Str::random(32);
                     $register = array(
                                 'password' => $password,
                                 'mobileno' => $mobileno,
@@ -153,11 +169,10 @@ class User extends Authenticatable
                     $user = $userSentinal;
                     $activation2 = Activation::create($userSentinal);
                     Activation::complete($user, $activation2->code);                  
-					#===========Once User is register in db through Sentinel then next task is to save Device Token for that user==#
 					// mobileno is written explicitly: Sentinel::create() goes through mass
 					// assignment, which this model's empty $fillable can silently drop, and
 					// OTP verification looks the customer up by this number.
-					User::where('id', $user->id)->update(['mobileno' => $mobileno, 'DeviceToken' => $DeviceToken, 'verification_code' => $verification_code]);
+					User::where('id', $user->id)->update(['mobileno' => $mobileno, 'verification_code' => $verification_code]);
 
 
                     $userdata = Sentinel::findById($user->id);
@@ -222,6 +237,8 @@ class User extends Authenticatable
 
             //self::whatsapp($msgwhat);
 
+
+            OtpGuard::issued($mobileno, $user->id, $verification_code, $resend ? null : $DeviceToken);
 
             // Send to the number the customer typed in, not the one on their
             // saved record - a brand-new customer's record may not have it yet.
@@ -301,49 +318,44 @@ class User extends Authenticatable
             $verification_code = $params['verification_code'];
             $DeviceID = $params['DeviceID'];
             $Manufacturer = $params['Manufacturer'];
-            if ($mobileno == "9680003399" && $verification_code == '1234') {
+            // OtpGuard knows which account the code was sent for, and enforces
+            // its expiry and the limit on wrong tries.
+            $otp = OtpGuard::verify($mobileno, $verification_code);
+            $userdata = null;
+            if ($otp['status'] === 'ok') {
                 $userdata = User::select('users.id', 'users.full_name', 'users.state', 'users.mobileno', 'users.email', 'users.city', 'users.profile_status', 'users.gender', 'users.profile_photo', 'users.dob', 'users.address', 'users.pincode', 'roles.slug as type', 'users.user_type', 'users.step_completed','users.account_type','users.dealer_id','dealers.dealer_name')
-                ->where('users.mobileno', $mobileno)
-                ->join('role_users', 'role_users.user_id', '=', 'users.id')
-                ->join('roles', 'roles.id', '=', 'role_users.role_id')
-                ->leftjoin('dealers', 'users.dealer_id', '=', 'dealers.user_id')
-                ->first();
-            }
-            else{
-                // Same lookup Applogin() used to send the OTP: the customer's own number,
-                // or a number that belongs to a dealer record linked to them.
-                $userdata = User::select('users.id', 'users.full_name', 'users.state', 'users.mobileno', 'users.email', 'users.city', 'users.profile_status', 'users.gender', 'users.profile_photo', 'users.dob', 'users.address', 'users.pincode', 'roles.slug as type', 'users.user_type', 'users.step_completed','users.account_type','users.dealer_id','dealers.dealer_name')
-                    ->where('users.verification_code', $verification_code)
-                    ->where(function ($query) use ($mobileno) {
-                        $query->where('users.mobileno', $mobileno)
-                              ->orWhereIn('users.id', function ($sub) use ($mobileno) {
-                                  $sub->select('user_id')->from('dealers')->where('mobile_no', $mobileno);
-                              });
-                    })
+                    ->where('users.id', $otp['user_id'])
                     ->join('role_users', 'role_users.user_id', '=', 'users.id')
                     ->join('roles', 'roles.id', '=', 'role_users.role_id')
                     ->leftjoin('dealers', 'users.dealer_id', '=', 'dealers.user_id')
                     ->first();
             }
-            /*$userdata = User::select('id', 'email', 'mobileno', 'full_name', 'profile_photo', 'city', 'profile_status')
-            ->where('mobileno', $mobileno)->where('verification_code', $verification_code)->first();*/
             if (!empty($userdata)) {
                 $user_id = $userdata->id;
-                $data = User::where('id', $user_id)
-                ->update(
-                    ['verification_code' => '',
+                $changes = [
+                    'verification_code' => '',
                     'DeviceID' =>$DeviceID,
                     'Manufacturer' => $Manufacturer,
                     'last_login' => date('Y-m-d h:i:s'),
                     'verification_status' => 'Approve',
-                ]
-                );
+                ];
+                if (!empty($otp['device_token'])) {
+                    $changes['DeviceToken'] = $otp['device_token'];
+                }
+                User::where('id', $user_id)->update($changes);
                 $result['data'] = $userdata;
                 $status = 'success';
                 $msg = 'Login Successfully';
             } else {
                 $status = 'error';
-                $msg = 'The OTP entered is incorrect Please Enter correct OTP ';
+                if ($otp['status'] === 'locked') {
+                    User::where('id', $otp['user_id'])->update(['verification_code' => '']);
+                    $msg = 'Too many wrong attempts. Please request a new OTP.';
+                } elseif ($otp['status'] === 'expired') {
+                    $msg = 'This OTP has expired. Please request a new one.';
+                } else {
+                    $msg = 'The OTP entered is incorrect Please Enter correct OTP ';
+                }
             }
         } catch (UserNotFoundException $e) {
             $status = 'error';
@@ -380,7 +392,6 @@ class User extends Authenticatable
     {
         $mobileno = $params['mobileno'];
         $city = $params['city'];
-        $usertype=@$params['usertype'];
         $address_line2 = NULL;
         $address_line2 = @$params['address_line2'];
 
@@ -389,46 +400,13 @@ class User extends Authenticatable
 
         #=>=>=>=>=> Check if user deleted =>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=#
         $isUserDeleted = self::checkUserDeleted('mobileno',$mobileno);
-        if($isUserDeleted == false)
+        if($isUserDeleted == false || !self::isCustomerOnly($mobileno))
         {
              $result['replyStatus'] = false;
              $result['replyMessage'] = 'User Not found or removed';
              return $result;
         }
         #<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=<=#
-
-
-
-        $roles='';
-
-        $userdata  = User::select(
-            'users.id',
-            'users.full_name',
-            'users.state',
-            'users.mobileno',
-            'users.email',
-            'users.dob',
-            'users.city',
-            'users.profile_status',
-            'users.address',
-            'users.address_line2',
-            'users.pincode',
-            'account_type',
-            'user_type',
-            'dealer_id'
-        )
-                                  ->where('mobileno', $mobileno)
-                                  ->first();
-
-        if ($usertype!="") {
-            $roles=Roles::where('id', $usertype)->first();
-            if ($roles) {
-                $roles= $roles->name;
-            }
-        } else {
-            $roles=$userdata->user_type;
-        }
-
 
 
 
@@ -447,13 +425,7 @@ class User extends Authenticatable
                 'account_type' => $params['account_type'],
                 'dealer_id' => $params['dealer_id'],
                 'step_completed' => 1,
-                'user_type'=>$roles
             ]);
-
-            if ($usertype!="") {
-                RoleUser::where('user_id', $userdata->id)->update(['role_id'=>$usertype]);
-            } else {
-            }
 
             if ($data) {
                 $result['data']  = User::select(
@@ -511,11 +483,10 @@ class User extends Authenticatable
     public static function AppSkipEditProfile($params)
     {
         $mobileno = $params['mobileno'];
-        $usertype=@$params['usertype'];
 
         #=>=>=>=>=> Check if user deleted =>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=>=#
         $isUserDeleted = self::checkUserDeleted('mobileno',$mobileno);
-        if($isUserDeleted == false)
+        if($isUserDeleted == false || !self::isCustomerOnly($mobileno))
         {
             $result['replyStatus'] = false;
             $result['replyMessage'] = 'User Not found or removed';
@@ -525,58 +496,11 @@ class User extends Authenticatable
 
 
 
-        $roles='';
-
-        $userdata  = User::select(
-            					'users.id',
-								'users.full_name',
-					            'users.state',
-					            'users.mobileno',
-					            'users.email',
-					            'users.dob',
-					            'users.city',
-					            'users.profile_status',
-					            'users.address',
-					            'users.address_line2',
-					            'users.pincode',
-					            'users.account_type',
-					            'users.dealer_id',
-					            'user_type'
-								)
-                                ->where('mobileno', $mobileno)
-                                ->first();
-
-        if ($usertype!="")
-        {
-            $roles=Roles::where('id', $usertype)->first();
-            if ($roles)
-            {
-                $roles= $roles->name;
-            }
-        }
-        else
-        {
-            $roles=$userdata->user_type;
-        }
-
-
-
-
         try {
             $data = User::where('mobileno', $mobileno)
             ->update(['profile_status' => 'Pending',
                 'step_completed' => 1,
-                'user_type'=>$roles
             ]);
-
-            if ($usertype!="")
-            {
-                RoleUser::where('user_id', $userdata->id)->update(['role_id'=>$usertype]);
-            }
-            else
-            {
-
-            }
 
             if ($data) {
                 $result['data']  = User::select(
@@ -719,6 +643,10 @@ class User extends Authenticatable
         try {
             //======Insert, Update Bank Details Data===============================#
             (isset($params['bd_id']) && !empty($params['bd_id'])) ? $bdId = $params['bd_id'] : $bdId = null;
+            // Never overwrite a record that belongs to someone else.
+            if ($bdId && !Bank_detail::where('id', $bdId)->where('user_id', $user_id)->exists()) {
+                return ['replyStatus' => false, 'replyMessage' => 'Bank details not found'];
+            }
 
 
             $input_array = array();
@@ -975,6 +903,34 @@ class User extends Authenticatable
         }
     }
 
+
+    /**
+     * True only when every account on this number is a customer. The app's
+     * profile calls update by mobile number, so they must never reach an
+     * admin, dealer or sales officer.
+     */
+    public static function isCustomerOnly($mobileno)
+    {
+        return self::hasOnlyCustomerRole('users.mobileno', $mobileno);
+    }
+
+    /** True when this account is a customer and nothing else. */
+    public static function isCustomerAccount($userId)
+    {
+        return self::hasOnlyCustomerRole('users.id', $userId);
+    }
+
+    protected static function hasOnlyCustomerRole($column, $value)
+    {
+        $roles = User::leftjoin('role_users', 'role_users.user_id', '=', 'users.id')
+            ->leftjoin('roles', 'roles.id', '=', 'role_users.role_id')
+            ->where($column, $value)
+            ->pluck('roles.slug');
+
+        return $roles->isNotEmpty() && $roles->every(function ($slug) {
+            return $slug === 'user';
+        });
+    }
 
     //check if current user has deleted or not
     public static function checkUserDeleted($type, $value)

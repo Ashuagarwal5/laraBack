@@ -1,0 +1,274 @@
+/* Responsive rules for every admin page. Loaded after each page's own styles
+   (admin layout), so these win over them.
+
+   The page area is narrower than the screen whenever the sidebar is open, so
+   these rules wrap content by the space available rather than by screen size. */
+
+.right-side {
+	min-width: 0;
+}
+
+/* ---------- Page title and breadcrumb ----------
+   Side by side when they fit, otherwise the breadcrumb goes below the title.
+   (app.css pins the breadcrumb over the right-hand side of the title.) */
+.right-side > .content-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+}
+.right-side > .content-header:before,
+.right-side > .content-header:after {
+	display: none;
+}
+.right-side > .content-header > h1 {
+	max-width: 100%;
+	margin-right: 12px;
+	overflow-wrap: break-word;
+}
+.right-side > .content-header > .row {
+	flex: 1 1 100%;
+}
+.right-side > .content-header > .breadcrumb {
+	position: static;
+	float: none;
+	max-width: 100%;
+	margin: 0;
+}
+
+/* ---------- Panel headings: title and buttons ---------- */
+.right-side .panel-heading.clearfix {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	row-gap: 8px;
+}
+.right-side .panel-heading.clearfix:before,
+.right-side .panel-heading.clearfix:after {
+	display: none;
+}
+.right-side .panel-heading.clearfix > .panel-title {
+	float: none !important;
+	margin-right: auto;
+	padding-right: 10px;
+}
+.right-side .panel-heading.clearfix > .pull-right {
+	float: none !important;
+	margin-left: auto;
+}
+
+/* ---------- Search / filter forms above lists ----------
+   As many fields per line as fit, each at least 220px wide. */
+.right-side #filter_form .row,
+.right-side #filterForm .row {
+	display: flex;
+	flex-wrap: wrap;
+	margin-left: 0;
+	margin-right: 0;
+}
+.right-side #filter_form .row:before,
+.right-side #filter_form .row:after,
+.right-side #filterForm .row:before,
+.right-side #filterForm .row:after {
+	display: none;
+}
+.right-side #filter_form .row > [class*="col-"],
+.right-side #filterForm .row > [class*="col-"] {
+	float: none;
+	flex: 1 1 220px;
+	width: auto;
+	max-width: 100%;
+	min-width: 0;
+}
+/* the line with the Search buttons */
+.right-side #filter_form .row > .col-xs-12.col-sm-12,
+.right-side #filterForm .row > .col-xs-12.col-sm-12,
+.right-side #filter_form .row > .row,
+.right-side #filterForm .row > .row {
+	flex-basis: 100%;
+}
+.right-side #filter_form .input-group,
+.right-side #filterForm .input-group {
+	display: flex;
+	width: 100%;
+}
+.right-side #filter_form .input-group > .form-control,
+.right-side #filterForm .input-group > .form-control,
+.right-side #filter_form .input-group > .select2-container,
+.right-side #filterForm .input-group > .select2-container {
+	flex: 1 1 0;
+	width: 1% !important;
+	min-width: 0;
+}
+.right-side #filter_form .input-group > .input-group-addon,
+.right-side #filterForm .input-group > .input-group-addon {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: auto;
+	min-width: 40px;
+}
+
+/* ---------- Dropdowns with search (select2) ---------- */
+.right-side .select2-container {
+	max-width: 100%;
+}
+.right-side .form-group .select2-container {
+	width: 100% !important;
+}
+
+/* ---------- Tables ----------
+   Each table sits in its own .table-scroll box (added by the admin layout), so
+   a wide table scrolls sideways while the page and the table's controls stay. */
+.right-side .table-scroll {
+	width: 100%;
+	max-width: 100%;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+}
+.right-side .table-scroll > table.dataTable {
+	width: 100% !important;
+}
+
+/* "Show entries", search box, row count and page numbers */
+.right-side .dataTables_wrapper > .col-sm-12:first-child,
+.right-side .dataTables_wrapper > .col-sm-12:last-child {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+}
+.right-side .dataTables_wrapper > .col-sm-12:first-child > [class*="col-sm-"],
+.right-side .dataTables_wrapper > .col-sm-12:last-child > [class*="col-sm-"] {
+	float: none;
+	flex: 0 1 auto;
+	width: auto;
+	max-width: 100%;
+}
+.right-side .dataTables_filter input {
+	max-width: 100%;
+}
+.right-side .pagination {
+	display: flex;
+	flex-wrap: wrap;
+}
+
+@media screen and (max-width: 992px) {
+	/* keep headings and row buttons on one line; the table scrolls instead */
+	.right-side .table-scroll > table > thead > tr > th {
+		white-space: nowrap;
+	}
+	.right-side .table-scroll > table > tbody > tr > td:has(.btn) {
+		white-space: nowrap;
+	}
+}
+
+@media screen and (max-width: 599.98px) {
+	.right-side > .content-header > h1 {
+		font-size: 18px;
+	}
+}
+
+/* ---------- Header and sidebar stay in place while the page scrolls ---------- */
+:root {
+	--header-height: 54px;
+}
+@media screen {
+	body > .header {
+		position: fixed;
+		height: var(--header-height);
+	}
+	body > .wrapper {
+		padding-top: var(--header-height);
+	}
+	/* the menu scrolls by itself when it is taller than the screen */
+	body > .wrapper > .left-side {
+		position: fixed;
+		top: var(--header-height);
+		bottom: 0;
+		z-index: 1020;
+		/* app.js gives it a page-high min-height, which would stop it scrolling */
+		min-height: 0 !important;
+		overflow-x: hidden;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		-webkit-overflow-scrolling: touch;
+		background: #fff;
+	}
+}
+
+/* Phones: logo and top bar share one line, so the fixed header stays short */
+@media screen and (max-width: 560px) {
+	body > .header .logo {
+		float: left;
+		width: 120px;
+	}
+	body > .header .navbar {
+		width: auto;
+		margin-left: 120px;
+	}
+}
+@media screen and (max-width: 399.98px) {
+	/* only the picture; the name would not fit beside the logo */
+	body > .header .navbar-right .riot {
+		display: none;
+	}
+}
+
+/* ---------- Sidebar ---------- */
+
+/* Open sidebar on tablets and small laptops (600-992px): make the page narrower
+   so it fits beside the menu. app.css slides the whole page 250px to the right,
+   which cuts the same 250px off the right edge. */
+@media screen and (min-width: 600px) and (max-width: 992px) {
+	.row-offcanvas-left.relative {
+		left: 0;
+	}
+	.row-offcanvas-left.relative > .sidebar-offcanvas {
+		left: 0;
+	}
+	.row-offcanvas-left.relative > .right-side {
+		margin-left: 250px;
+	}
+	/* too narrow beside the menu for form columns, so each takes a full line */
+	.row-offcanvas-left.relative > .right-side form [class*="col-sm-"],
+	.row-offcanvas-left.relative > .right-side form [class*="col-md-"] {
+		float: left;
+		width: 100%;
+		margin-left: 0;
+		text-align: left;
+	}
+}
+
+/* Open sidebar on phones: it floats over the page, which stays where it is, with
+   a dim layer behind it. Only the menu scrolls while it is open. Tapping the dim
+   layer closes it. The script in the admin layout sets html.menu-open. */
+@media screen and (max-width: 599.98px) {
+	html.menu-open,
+	html.menu-open body {
+		overflow: hidden;
+	}
+	.row-offcanvas-left.relative {
+		left: 0;
+	}
+	.row-offcanvas-left.relative:before {
+		content: "";
+		display: block;
+		position: fixed;
+		top: var(--header-height);
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 1000;
+		background: rgba(0, 0, 0, 0.5);
+		cursor: pointer;
+		touch-action: none;
+	}
+	.row-offcanvas-left.relative > .sidebar-offcanvas {
+		left: 0;
+		z-index: 1001;
+		box-shadow: 4px 0 16px rgba(0, 0, 0, 0.3);
+	}
+}

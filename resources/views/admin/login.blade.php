@@ -1,8 +1,9 @@
 @php($siteSettingList=App\WebsiteSetting::getWebsiteSettingAdmin())
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
+	<meta charset="utf-8">
 	<title>Login</title>
 	<link href="{{asset('assets/default/img/favicon.ico')}}" rel="icon" />
 
@@ -10,101 +11,139 @@
 	<!-- global level css -->
 	<link href="{{asset('css/bootstrap.min.css')}}" rel="stylesheet" />
 	<!-- end of global level css -->
-	<!-- page level css -->
-	<link rel="stylesheet" type="text/css" href="{{asset('assets/admin/css/login.css')}}" />
-	<!-- end of page level css -->
+	<link href="https://fonts.googleapis.com/css?family=Lato" rel="stylesheet" />
 	<style>
-		.white_bg {
-			background: #fff !important;
-			font-size: 30px;
-			margin: 20px -36px 20px -35px;
-			padding: 10px 0;
-			text-align: center;
-		}
-
-		.black_bg {
-			background: #5cb85c !important;
-			font-size: 30px;
-			margin: -30px -36px 20px -35px;
-			padding: 10px 0;
-			text-align: center;
-		}
-
-		<blade media|%20(min-width%3A786px)%20%7B>#login {
-			margin-top: 50px;
-		}
-
-
-		}
-
-		<blade media|%20(min-width%3A986px)%7B>#adm_login {
-			margin-right: -35px;
-		}
-		}
-
-		#wrapper label {
-			color: #fff !important;
+		html {
+			background: #0b0b0b;
 		}
 
 		body {
-			height: 100vh;
-			display: flex;
-			align-items: center;
-		}
-
-		#wrapper input:not([type="checkbox"]) {
+			margin: 0;
 			background: transparent;
-			color: #fff;
-			width: 100%;
-			box-sizing: border-box;
-			padding: 10px 12px 10px 36px;
+			font-family: 'Lato', sans-serif;
 		}
 
-		.input-icon-wrap,
-		.password-field-wrap {
+		/* A fixed layer instead of a body background, so the image always covers
+		   the whole screen (no white strip below the form on tall phones). */
+		body::before {
+			content: '';
+			position: fixed;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			left: 0;
+			z-index: -1;
+			background: #0b0b0b url("{{asset('assets/admin/background.jpg')}}") center center no-repeat;
+			background-size: cover;
+		}
+
+		.login-page {
+			display: flex;
+			flex-direction: column;
+			min-height: 100vh;
+			min-height: 100dvh;
+			padding: 24px 16px;
+			box-sizing: border-box;
+		}
+
+		/* margin:auto centres the card, and still lets the page scroll from the
+		   top when the screen is shorter than the card (phone held sideways). */
+		.login-card {
+			width: 100%;
+			max-width: 420px;
+			margin: auto;
+			overflow: hidden;
+			border-radius: 8px;
+			background: rgba(38, 38, 38, 0.77);
+		}
+
+		.login-logo {
+			display: flex;
+			justify-content: center;
+			padding: 28px 16px;
+			background: #343a40;
+		}
+
+		.login-logo img {
+			width: 180px;
+			max-width: 70%;
+			height: auto;
+		}
+
+		.login-form {
+			padding: 24px 24px 28px;
+		}
+
+		.login-form label {
+			display: block;
+			margin-bottom: 6px;
+			color: #fff;
+			font-size: 15px;
+		}
+
+		.field {
 			position: relative;
 		}
 
-		.input-icon-wrap .input-icon,
-		.password-field-wrap .input-icon {
-			position: absolute;
-			left: 10px;
-			top: 50%;
-			transform: translateY(-50%);
-			pointer-events: none;
-			z-index: 2;
-		}
-
-		.password-field-wrap input {
-			/* login.css sets box-sizing: content-box on "#wrapper input" with an ID
-       selector, which otherwise beats this rule and makes the icon padding
-       add to the 91% width instead of eating into it - !important keeps the
-       password field the same width as the e-mail field. */
-			box-sizing: border-box !important;
-			padding-right: 34px !important;
-		}
-
-		#adm_login .form-group {
+		.field input {
+			display: block;
 			width: 100%;
-		}
-
-		#adm_login input[type="submit"] {
-			width: 100%;
+			height: 48px;
 			box-sizing: border-box;
+			padding: 10px 14px 10px 42px;
+			border: 1px solid #b2b2b2;
+			border-radius: 4px;
+			background: transparent;
+			color: #fff;
+			/* 16px or larger stops iOS zooming in when the field is focused */
+			font-size: 16px;
+			outline: none;
+		}
+
+		.field input::placeholder {
+			color: #bebcbc;
+		}
+
+		.field input:focus {
+			border-color: #fff;
+			box-shadow: 0 0 8px rgba(229, 103, 23, 0.6);
+		}
+
+		/* keep the browser's autofill from painting the fields white */
+		.field input:-webkit-autofill {
+			-webkit-text-fill-color: #fff;
+			transition: background-color 9999s ease-out;
+		}
+
+		.field #password {
+			padding-right: 48px;
+		}
+
+		.field-icon {
+			position: absolute;
+			left: 14px;
+			top: 50%;
+			width: 18px;
+			height: 18px;
+			transform: translateY(-50%);
+			color: #fff;
+			pointer-events: none;
 		}
 
 		.password-toggle {
 			position: absolute;
-			right: 6px;
-			top: 50%;
-			transform: translateY(-50%);
-			background: none;
+			right: 2px;
+			top: 2px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			width: 44px;
+			height: 44px;
+			padding: 0;
 			border: none;
-			padding: 4px;
-			line-height: 0;
-			cursor: pointer;
+			background: none;
 			color: #bbb;
-			outline: none;
+			cursor: pointer;
 		}
 
 		.password-toggle:hover {
@@ -114,13 +153,9 @@
 		.password-toggle svg {
 			width: 18px;
 			height: 18px;
-			display: block;
 		}
 
-		.password-toggle .eye-closed {
-			display: none;
-		}
-
+		.password-toggle .eye-closed,
 		.password-toggle.is-visible .eye-open {
 			display: none;
 		}
@@ -128,105 +163,155 @@
 		.password-toggle.is-visible .eye-closed {
 			display: block;
 		}
+
+		.login-submit {
+			display: block;
+			width: 100%;
+			min-height: 50px;
+			margin-top: 32px;
+			border: 1px solid #b2b2b2;
+			border-radius: 4px;
+			background: transparent;
+			color: #fff;
+			font-size: 18px;
+			cursor: pointer;
+			-webkit-appearance: none;
+		}
+
+		.login-submit:hover,
+		.login-submit:focus {
+			border-color: #dc3545;
+			background: #dc3545;
+		}
+
+		.login-form .alert {
+			font-size: 14px;
+			word-wrap: break-word;
+		}
+
+		.login-form .alert .close {
+			margin-left: 8px;
+			cursor: pointer;
+		}
+
+		.login-form .help-block,
+		.login-form .formmessage {
+			display: block;
+			margin: 6px 0 0;
+			color: #ff6b6b !important;
+			font-size: 13px;
+		}
+
+		/* tablets, laptops and desktops */
+		@media (min-width: 768px) {
+			.login-card {
+				max-width: 460px;
+			}
+
+			.login-form {
+				padding: 30px 40px 36px;
+			}
+		}
+
+		/* short screens: phones held sideways */
+		@media (max-height: 520px) {
+			.login-page {
+				padding-top: 12px;
+				padding-bottom: 12px;
+			}
+
+			.login-logo {
+				padding: 10px;
+			}
+
+			.login-logo img {
+				width: 120px;
+			}
+
+			.login-form {
+				padding-top: 12px;
+				padding-bottom: 14px;
+			}
+
+			.login-form .form-group {
+				margin-bottom: 8px;
+			}
+
+			.field input {
+				height: 44px;
+			}
+
+			.password-toggle {
+				top: 0;
+			}
+
+			.login-submit {
+				min-height: 44px;
+				margin-top: 14px;
+			}
+		}
 	</style>
 
 </head>
 
-<body style="background:url({{asset('assets/admin/background.jpg')}}) 0 0 no-repeat; background-size:cover;">
-	<div class="container">
-		<div class="row vertical-offset-100 ">
-			<!-- Notifications -->
-			<div class="d-flex col-sm-6 col-sm-offset-3  col-md-6 col-md-offset-3 col-lg-6 col-lg-offset-3">
-				<div id="container_demo">
-					<a class="hiddenanchor" id="toregister"></a>
-					<a class="hiddenanchor" id="tologin"></a>
-					<a class="hiddenanchor" id="toforgot"></a>
-
-					<div id="wrapper">
-						<div id="login" class="animate form" style="background:#262626c4; border-radius:5px;">
-							<h3 class="bg-dark">
-								<div style="padding-top:15px">
-									<img src="{{asset('img/laranzaWhiteLogo.png')}}" alt="Laranza" style="max-height:120px;">
-								</div>
-							</h3>
-							<form id="adm_login" class="ajax_form" action="{{route('admin.signin')}}" autocomplete="on" method="post" role="form">
-
-
-
-								<!-- CSRF Token -->
-								<div class="alert " role="alert" style="display:none; width:92%;">
-									<span class="close">×</span>
-									<span class="ajax_message"> </span>
-								</div>
-
-
-								<input type="hidden" name="_token" value="{{csrf_token()}}" />
-
-								<div class="form-group {{$errors->first('email', 'has-error')}}">
-									<label style="margin-bottom:0px;  color:#fff;" for="email" class="uname control-label">
-										E-mail
-									</label>
-									<div class="input-icon-wrap">
-										<i class="livicon input-icon" data-name="user" data-size="16" data-loop="true" data-c="#fff" data-hc="#fff"></i>
-										<input id="email" name="email" required type="email" placeholder="E-mail" value="{!! old('email') !!}" />
-									</div>
-									<div class="col-sm-12">
-										{!! $errors->first('email', '<span class="help-block">:message</span>') !!}
-									</div>
-								</div>
-								<div class="form-group {{$errors->first('password', 'has-error')}}">
-									<label style="margin-bottom:0px;color:#fff;" for="password" class="youpasswd">
-										Password
-									</label>
-									<div class="password-field-wrap">
-										<i class="livicon input-icon" data-name="key" data-size="16" data-loop="true" data-c="#fff" data-hc="#fff"></i>
-										<input id="password" name="password" required type="password" placeholder="eg. X8df!90EO" />
-										<button type="button" class="password-toggle" id="toggle_password" tabindex="-1" aria-label="Show password">
-											<svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-												<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
-												<circle cx="12" cy="12" r="3" />
-											</svg>
-											<svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-												<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a20.3 20.3 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a20.3 20.3 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-												<path d="M1 1l22 22" />
-											</svg>
-										</button>
-									</div>
-									<div class="col-sm-12">
-										{!! $errors->first('password', '<span class="help-block">:message</span>') !!}
-									</div>
-								</div>
-								<div class="form-group" style="margin-top:50px;">
-									<input type="submit" value="LOGIN NOW!" class="btn btn-danger btn-lg" />
-								</div>
-
-
-								<!-- <p class="change_link">
-									<a href="#toforgot">
-										<button type="button" class="btn btn-responsive botton-alignment btn-warning btn-sm">Forgot password</button>
-									</a>
-									<a href="#toregister">
-
-									</a>
-								</p> -->
-
-							</form>
-						</div>
-
-
-					</div>
-				</div>
+<body>
+	<main class="login-page">
+		<div class="login-card">
+			<div class="login-logo">
+				<img src="{{asset('img/laranzaWhiteLogo.png')}}" alt="Laranza">
 			</div>
+			<form id="adm_login" class="ajax_form login-form" action="{{route('admin.signin')}}" autocomplete="on" method="post" role="form">
+
+				<!-- Notifications -->
+				<div class="alert" role="alert" style="display:none;">
+					<span class="close">×</span>
+					<span class="ajax_message"> </span>
+				</div>
+
+				<!-- CSRF Token -->
+				<input type="hidden" name="_token" value="{{csrf_token()}}" />
+
+				<div class="form-group {{$errors->first('email', 'has-error')}}">
+					<label for="email">E-mail</label>
+					<div class="field">
+						<svg class="field-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+							<circle cx="12" cy="7" r="5" />
+							<path d="M2 22c0-5 4.5-8 10-8s10 3 10 8Z" />
+						</svg>
+						<input id="email" name="email" required type="email" placeholder="E-mail" autocomplete="username" value="{{ old('email') }}" />
+					</div>
+					{!! $errors->first('email', '<span class="help-block">:message</span>') !!}
+				</div>
+				<div class="form-group {{$errors->first('password', 'has-error')}}">
+					<label for="password">Password</label>
+					<div class="field">
+						<svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<circle cx="7.5" cy="15.5" r="4.5" />
+							<path d="M10.7 12.3 21 2m-5 5 3 3" />
+						</svg>
+						<input id="password" name="password" required type="password" placeholder="eg. X8df!90EO" autocomplete="current-password" />
+						<button type="button" class="password-toggle" id="toggle_password" tabindex="-1" aria-label="Show password">
+							<svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+								<circle cx="12" cy="12" r="3" />
+							</svg>
+							<svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a20.3 20.3 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a20.3 20.3 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+								<path d="M1 1l22 22" />
+							</svg>
+						</button>
+					</div>
+					{!! $errors->first('password', '<span class="help-block">:message</span>') !!}
+				</div>
+				<input type="submit" value="LOGIN NOW!" class="login-submit" />
+
+			</form>
 		</div>
-	</div>
+	</main>
 	<!-- global js -->
 	<script src="{{asset('assets/admin/js/jquery-1.11.1.min.js')}}" type="text/javascript"></script>
 	<!-- Bootstrap -->
 	<script src="{{asset('assets/admin/js/bootstrap.min.js')}}" type="text/javascript"></script>
-	<!--livicons-->
-	<script src="{{asset('assets/admin/js/raphael-min.js')}}"></script>
-	<script src="{{asset('assets/admin/js/livicons-1.4.min.js')}}"></script>
-	<script src="{{asset('assets/admin/js/pages/login.js')}}" type="text/javascript"></script>
 	<!-- end of global js -->
 	<script src="{{asset('assets/admin/js/jquery.form.js')}}" type="text/javascript"></script>
 
@@ -261,6 +346,7 @@
 				dataType: 'json',
 				type: "POST",
 				beforeSend: function() {
+					$(formid).find('.formmessage').remove();
 					$(".submit").attr("disabled", 'disabled');
 					$(formid).find('.alert').removeClass('alert-info').removeClass('alert-success').removeClass('alert-danger').fadeIn(200);
 					$(formid).find('.alert').addClass('alert-info');
@@ -289,7 +375,8 @@
 
 								$(formid).find('input[name="' + key + '"], select[name="' + key + '"],textarea[name="' + key + '"]').closest('.form-group').addClass('has-error');
 
-								$(formid).find('input[name="' + key + '"], select[name="' + key + '"],textarea[name="' + key + '"]').addClass('inputTxtError').after(msg);
+								// below the whole field, so the icons inside it stay centred
+								$(formid).find('input[name="' + key + '"], select[name="' + key + '"],textarea[name="' + key + '"]').addClass('inputTxtError').parent().after(msg);
 							});
 
 

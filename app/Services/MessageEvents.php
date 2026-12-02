@@ -34,6 +34,7 @@ class MessageEvents {
 			'Points' => [
 				'Add Points'    => 'Points are credited (QR scan or by admin)',
 				'Redeem Points' => 'Customer submits a redemption request',
+				'Points Revoked' => 'Admin revokes points from a customer',
 			],
 			'Redemption' => [
 				'Redemption Request Received' => 'A carpenter submits a product redemption request from the app (one message per request, all products listed)',

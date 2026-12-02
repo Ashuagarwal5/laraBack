@@ -65,15 +65,16 @@ $(".submit").attr("disabled", true);
                     
                    
                    
-                    $.each(response.errorArray, function(key, value) {
+                    // Some replies carry only a general message, with no field list.
+                    $.each(response.errorArray || {}, function(key, value) {
 						
 						if (!/\brequired\b/.test(value)){
 					  		$(formid).find('.ajax_message').append('<br>'+value);
 						} 
 					
                         console.log(key + " => " + value);
-                    	
-						var placeH	=value;						
+
+						var placeH	=value;
 						$(formid).find('input[name="' + key + '"], select[name="' + key + '"],textarea[name="' + key + '"]').attr("placeholder", placeH);
 						$(formid).find('input[name="' + key + '"], select[name="' + key + '"],textarea[name="' + key + '"]').addClass('box-error');
 						
@@ -81,8 +82,13 @@ $(".submit").attr("disabled", true);
 						$(formid).find('.selectOption').addClass('state-error');
 						
                     });
+
+					// A form without a message box would otherwise fail silently.
+					if ($(formid).find('.ajax_message').length === 0 && (response.errorArray || response.error_msg)) {
+						showFormError(response.errorArray, response.error_msg);
+					}
                 }
-          
+
 			if(response.resetform)
 			{
 				$(formid).resetForm();
@@ -143,8 +149,10 @@ $(".submit").attr("disabled", true);
             }
 			},
 			error: function(response) {
-		//	alert('server error');          
-               
+				$(".submit").removeAttr("disabled");
+				if ($(formid).find('.ajax_message').length === 0) {
+					showFormError(response.responseJSON && response.responseJSON.errors);
+				}
 			}
 		});
 	return false;
@@ -155,6 +163,24 @@ $(".submit").attr("disabled", true);
 		$(this).closest(".alert").hide();
 	});
 });
+
+// Toast saying why a form was not saved: the field messages when there are any,
+// otherwise the general one.
+function showFormError(errors, fallback)
+{
+	var messages = [];
+	$.each(errors || {}, function(key, value) {
+		messages = messages.concat(value);
+	});
+	if (!messages.length) {
+		messages = [fallback || 'Something went wrong. Please try again.'];
+	}
+	var html = $.map(messages, function(message) {
+		return $('<div>').text(message).html();
+	}).join('<br>');
+
+	toastr.error(html, 'Not saved');
+}
 
 function slideToElement(element,position)
 {

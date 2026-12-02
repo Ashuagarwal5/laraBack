@@ -18,7 +18,7 @@
                 <tr><th>Points Spent</th><td>{{ $claim->points_spent }} @if($claim->points_per_unit) <small class="text-muted">({{ $claim->points_per_unit }} x {{ max(1, (int) $claim->quantity) }})</small> @endif</td></tr>
                 <tr><th>Status</th><td>{{ $claim->status }}</td></tr>
                 @if($claim->redemption_code)
-                <tr><th>Pickup Code</th><td><code>{{ $claim->redemption_code }}</code> @if($claim->code_verified_at) <span class="label label-success">Verified {{ $claim->code_verified_at }}</span> @else <span class="label label-default">Not yet used</span> @endif</td></tr>
+                <tr><th>Pickup Code</th><td><code>{{ $claim->redemption_code }}</code> @if($claim->code_verified_at) <span class="label label-success">Verified {{ $claim->code_verified_at }}</span> @elseif($claim->status == 'Rejected') <span class="label label-danger">Cancelled</span> @else <span class="label label-default">Not yet used</span> @endif</td></tr>
                 @endif
                 <tr><th>Requested On</th><td>{{ $claim->created_at }}</td></tr>
             </table>
@@ -58,11 +58,11 @@
         <tr><th>City / Pincode</th><td>{{ $claim->dealer_city }} {{ $claim->dealer_pincode ? ' - '.$claim->dealer_pincode : '' }}</td></tr>
     </table>
 
-    @if(in_array($claim->status, ['Dispatched', 'Delivered']))
+    @if(in_array($claim->status, ['Dispatched', 'Delivered']) || $claim->dispatched_at)
     <h5><strong>Dispatch To Dealer</strong></h5>
     <table class="table table-condensed table-bordered">
-        <tr><th width="30%">Courier</th><td>{{ $claim->courier_name }}</td></tr>
-        <tr><th>Tracking Number</th><td>{{ $claim->tracking_number }}</td></tr>
+        <tr><th width="30%">Courier</th><td>{{ $claim->courier_name ?: 'Not Provided' }}</td></tr>
+        <tr><th>Tracking Number</th><td>{{ $claim->tracking_number ?: 'Not Provided' }}</td></tr>
         <tr><th>Sent On</th><td>{{ $claim->dispatched_at }}</td></tr>
     </table>
     @endif

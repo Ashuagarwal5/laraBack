@@ -921,11 +921,6 @@ function clone(f){if(null==f||"object"!=typeof f)return f;var b=new f.constructo
                     $(this).parent("li").siblings().removeClass("active").children("ul.in").collapse("hide");
                 }
                     
-                if ($a.parent().hasClass('active')) {
-                    $('html,body').animate({
-                        scrollTop: ($a.offset().top-200)
-                    }, 'slow');  
-                } 
 
             });
         },

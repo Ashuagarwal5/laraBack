@@ -11,6 +11,9 @@ class RewardClaim extends Eloquent
 {
     use SoftDeletes;
 
+    /** A claim can be rejected until the carpenter has collected the product. */
+    const REJECTABLE = array('Pending', 'Approved', 'Dispatched');
+
     protected $table = 'reward_claims';
     protected $primaryKey = 'id';
     protected $fillable = [];
@@ -73,22 +76,31 @@ class RewardClaim extends Eloquent
     }
 
     /**
-     * Dispatched/Approved -> Delivered, shared by the admin's manual "Mark
-     * Delivered" action and the dealer's WhatsApp bot code verification.
+     * Dispatched -> Delivered, once the dealer's WhatsApp bot has verified the
+     * pickup code. Returns false, and changes nothing, if the claim is no longer
+     * with the dealer (the admin may have rejected it a moment ago).
      */
     public function markDelivered($remark = null, $codeVerified = false)
     {
-        $this->status           = 'Delivered';
-        $this->delivered_at     = date('Y-m-d H:i:s');
-        $this->delivered_remark = $remark;
+        $changes = array(
+            'status'           => 'Delivered',
+            'delivered_at'     => date('Y-m-d H:i:s'),
+            'delivered_remark' => $remark,
+        );
         if ($codeVerified) {
-            $this->code_verified_at = date('Y-m-d H:i:s');
+            $changes['code_verified_at'] = date('Y-m-d H:i:s');
         }
-        $this->save();
+
+        # One query checks the stage and changes it.
+        if (!self::where('id', $this->id)->where('status', 'Dispatched')->update($changes)) {
+            return false;
+        }
+        $this->forceFill($changes)->syncOriginal();
 
         SendMessage::getSendMessage('Redemption Delivered', $this->user_id, $this->points_spent, 'user', ['claim' => $this]);
-    }
 
+        return true;
+    }
     /************************** Api function Starts ****************************/
 
     #=>=>=>=>=>=>=>=>Claim one or more Reward Products against Points=>=>=>=>=>=>#

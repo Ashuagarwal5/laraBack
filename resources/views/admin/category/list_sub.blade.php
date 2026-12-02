@@ -41,7 +41,7 @@
                     <div class="pull-right">						
 					
 					
-					<a class="btn btn-default" href="{{URL::to("admin/category/create_submenu/$id")}}" title="Add S"><i class="fa fa-edit"></i> Add SubCategory</a> 
+					<a class="btn btn-default" href="{{URL::to("cpmin/category/create_submenu/$id")}}" title="Add S"><i class="fa fa-edit"></i> Add SubCategory</a> 
 					<a href="{{ route('admin.category') }}" class="btn btn-sm btn-default"><span class="btn-label">
 						<i class="glyphicon glyphicon-chevron-left"></i>
 						</span><span>Back</span></a>  
@@ -78,7 +78,6 @@
 @section('footer_scripts')
 	<script type="text/javascript" src="{{ asset('assets/vendors/datatables/js/jquery.dataTables.js') }}"></script>
 	<script type="text/javascript" src="{{ asset('assets/vendors/datatables/js/dataTables.bootstrap.js') }}"></script>
-	<script src="{{ asset('assets/admin/js/toastr.min.js') }}" type="text/javascript"></script>
     <script>
         $(function() {
 			var route = "{{route('admin.category.sub-data',$id) }}";
@@ -134,10 +133,5 @@
         }
 
     </script>
-<script>
-$(document).ready(function(){
-	toastr[response.msgType](response.msg, response.msgHead); 
-	});
-</script>
 
 @stop

@@ -54,8 +54,7 @@
 								<th >Description</th>
 								<th >Type</th>
 								<th >Status</th>
-								<th>Create Date</th>
-								<th >Action</th>
+								<th>Create Date (IST)</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -87,8 +86,7 @@
 			{ data: 'description', name: 'description', render:function(data,type,row,meta){ return limitedText(data,type,row,meta)} },
 			{ data: 'type', name: 'type' },
 			{ data: 'status', name: 'status' },
-			{ data: 'created_at', name: 'created_at' },
-			{ data: 'actions', name: 'actions', orderable: false, searchable: true }
+			{ data: 'created_at', name: 'created_at' }
 			],
 		});
 		table_news.on( 'draw', function () {
