@@ -599,41 +599,6 @@ Route::group(array('prefix' => 'cpmin', 'middleware' => 'SentinelAdmin'), functi
 		
 	});
 	
-	//=======================Orders route ==================================
-	Route::group(array('prefix' => 'orders'), function () {
-
-		Route::get('/confirm-order/{id}', array('as' => 'admin.order.confirm', 'uses' => 'Admin\OrdersController@orderConfirmModal'));
-		Route::get('/confirm-order-action/{id}', array('as' => 'admin.order.confirm.action', 'uses' => 'Admin\OrdersController@orderConfirmAction'));
-
-		Route::get('/update-shipment/{id}', array('as' => 'admin.order.shipment', 'uses' => 'Admin\OrdersController@shipment_update_page'));
-		Route::post('/update-shipment/{id}', array('as' => 'admin.order.shipment.post', 'uses' => 'Admin\OrdersController@shipment_update_post'));
-
-		Route::get('completed-order', array('as' => 'admin.completed-order', 'uses' => 'Admin\OrdersController@completedIndex'));
-		Route::get('/completeddata', array('as' => 'admin.completed-order.data', 'uses' => 'Admin\OrdersController@Completeddata'));
-
-		Route::get('/shipment-detail/{id}', array('as' => 'shipment-detail',
-			'uses' => 'Admin\OrdersController@getModalShipment'));
-		Route::post('/shipment-detail/{id}', array('as' => 'shipment-detail-add',
-			'uses' => 'Admin\OrdersController@shipmentDetailAdd'));
-		Route::get('/shipment-view/{id}', array('as' => 'shipment-detail-view',
-			'uses' => 'Admin\OrdersController@shipmentDetailView'));
-
-		//make cod orders to paid
-		Route::get('/cod-to-paid/{order_id}', array('as' => 'cod-to-paid',
-			'uses' => 'Admin\OrdersController@confirm_cod_paid'));
-		Route::get('/make-cod-to-paid/{order_id}', array('as' => 'order.make-cod-to-paid',
-			'uses' => 'Admin\OrdersController@make_cod_paid'));
-		//new
-		Route::get('all-orders', array('as' => 'orders.all-orders', 'uses' => 'Admin\OrdersController@show_all_orders'));
-		Route::get('all-orders/data', array('as' => 'orders.all-orders.data', 'uses' => 'Admin\OrdersController@all_orders_data'));
-		Route::get('/show/{id}', array('as' => 'order.show', 'uses' => 'Admin\OrdersController@view'));
-
-		Route::get('/invoice-print/{id}', array('as' => 'invoice-print', 'uses' => 'Admin\OrdersController@InvoicePrint'));
-
-		Route::get('buyerinfo/{id}', array('as' => 'view-user', 'uses' => 'Admin\OrdersController@buyerinfo'));
-
-	});
-
 	//===================================== Chat =================//
 	Route::group(array('prefix' => 'chat'), function () {
 		Route::get('/', array('as' => 'admin.chat', 'uses' => 'Admin\ChatController@index'));
