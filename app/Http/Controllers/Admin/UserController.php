@@ -1153,9 +1153,9 @@ class UserController extends Controller
             $filedir = $folderName . '/' . $detail->profile_photo;
             Storage::disk('uploads')->delete($filedir);
         }
+        app_modal::where('id', $id)->update(['delete_remark' => $this->remarkFromRequest()]);
         $type = "Profile Deleted";
         $output = SendMessage::getSendMessage($type, $id);
-        app_modal::where('id', $id)->update(['delete_remark' => $this->remarkFromRequest()]);
         app_modal::where('id', $id)->delete();
       
         return redirect()->route('users-trash')->with(['message' => 'Customer deleted', 'alert-type' => 'success']);
@@ -1239,6 +1239,7 @@ class UserController extends Controller
         }
         $user->restore();
         app_modal::where('id', $user->id)->update(['delete_remark' => null]);
+        SendMessage::getSendMessage('Profile Restored', $user->id);
 
         return redirect()->route('users-trash')->with(['message' => 'Customer restored', 'alert-type' => 'success']);
     }

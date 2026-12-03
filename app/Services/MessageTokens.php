@@ -51,6 +51,7 @@ class MessageTokens {
 				'{referral_code}'  => 'Customer Referral Code',
 				'{profile_status}' => 'Customer Profile Status',
 				'{otp}'            => 'OTP / Verification Code',
+				'{account_remark}' => 'Block / Delete Remark',
 			],
 			'Points' => [
 				'{points_added}'    => 'Points Added (e.g. after a QR scan)',
@@ -151,6 +152,8 @@ class MessageTokens {
 			'{profile_status}' => self::pick($userData, 'profile_status'),
 			'{total_points}'   => self::balance($userData),
 			'{otp}'            => self::pick($userData, 'verification_code'),
+			// A delete reason outranks the block reason of an account deleted while blocked.
+			'{account_remark}' => self::pick($userData, 'delete_remark', self::pick($userData, 'block_remark')),
 
 			// --- Points ---------------------------------------------------
 			'{points_added}'    => $point,

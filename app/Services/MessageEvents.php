@@ -30,6 +30,7 @@ class MessageEvents {
 				'Profile Blocked'                 => 'Admin blocks a customer',
 				'Profile UnBlock'                 => 'Admin unblocks a customer',
 				'Profile Deleted'                 => 'Admin deletes a customer',
+				'Profile Restored'                => 'Admin restores a deleted customer',
 			],
 			'Points' => [
 				'Add Points'    => 'Points are credited (QR scan or by admin)',
