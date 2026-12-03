@@ -294,7 +294,7 @@ $(function () {
     var label    = submit.text();
     var checked  = null;   // the QR value last found to be right
     var asked    = 0;      // so that only the latest answer counts
-    var confirmed = false; // revoking takes a second click
+    var confirmed = false; // saving takes a second click
     var saving   = false;
 
     function method() { return dialog.find('[name=method]:checked').val(); }
@@ -405,9 +405,9 @@ $(function () {
       if (revoking && !byQr && +value > balance) return showError('You can revoke at most ' + Math.max(balance, 0) + ' points.');
       if (remark === '') return showError('Write a remark.');
 
-      if (revoking && !confirmed) {
+      if (!confirmed) {
         confirmed = true;
-        submit.text('Confirm: revoke ' + value + ' points');
+        submit.text('Confirm: ' + action + ' ' + value + ' points');
         return;
       }
 

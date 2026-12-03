@@ -69,9 +69,11 @@
 							  <li role="presentation">
 								<a href="#two" aria-controls="two" role="tab" data-toggle="tab">Documents Details</a>
 							  </li>
-							  <li role="presentation">
+							  {{-- Bank details are hidden from the panel; the data and code are kept.
+<li role="presentation">
 								<a href="#three" aria-controls="three" role="tab" data-toggle="tab">Bank Details</a>
 							  </li>
+							  --}}
 							  @endif
 							</ul>
 						  </div>
@@ -87,12 +89,14 @@
 								<hr>
 								@include('admin.user.document_table')
 							  </div>
-							  <div role="tabpanel" class="tab-pane fade" id="three">
+							  {{-- Bank details are hidden from the panel; the data and code are kept.
+<div role="tabpanel" class="tab-pane fade" id="three">
 								@include('admin.user.bank_details')
 								<br>
 								<hr>
 								@include('admin.user.bank_details_table')
 							  </div>
+							  --}}
 							</div>
 						</div>
 						

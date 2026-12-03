@@ -17,9 +17,6 @@
             .claim-warning { border-color: #f3d08b; background: #fff7e6; color: #8a5300; }
             .claim-info { border-color: #67c5df; background: #62aceb; color: #fff; }
         </style>
-        @if($claim->status == 'Dispatched')
-        <div class="claim-warning">This product has already been sent to <strong>{{ $claim->dealer_name }}</strong>. The pickup code will stop working, so arrange for the product to be returned.</div>
-        @endif
         @if($allowPointRefund == 'Yes')
         <div class="claim-info">{{ $claim->points_spent }} reward points will be credited back to the customer.</div>
         @else
