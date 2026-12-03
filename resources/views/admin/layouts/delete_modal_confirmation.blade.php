@@ -11,9 +11,22 @@
     @endif
  
 </div>
+@if(!$error && !empty($askRemark))
+<form method="GET" action="{{ $confirm_route }}">
+  <div class="modal-body" style="padding-top:0">
+    <label for="remark">Remark <span class="text-danger">*</span> (the customer sees this in the app)</label>
+    <textarea class="form-control" id="remark" name="remark" rows="3" maxlength="255" placeholder="Reason" required oninput="this.setCustomValidity(this.value.trim() ? '' : 'Please enter a remark.')"></textarea>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+    <button type="submit" class="btn btn-danger">Confirm</button>
+  </div>
+</form>
+@else
 <div class="modal-footer">
 	<button type="button" class="btn btn-warning" data-dismiss="modal">Cancel</button>
   @if(!$error)
     <a href="{{ $confirm_route }}" type="button" class="btn btn-danger">Confirm</a>
   @endif
 </div>
+@endif

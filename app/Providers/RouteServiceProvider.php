@@ -69,5 +69,15 @@ class RouteServiceProvider extends ServiceProvider
              ->middleware('api')
              ->namespace($this->namespace)
              ->group(base_path('routes/api.php'));
+
+        // The app asks this every few seconds, so a block or delete shows at
+        // once. It is left out of the 60-a-minute limit of the 'api' group,
+        // which phones on one dealer's Wi-Fi would share and use up.
+        Route::prefix('api/v1')
+             ->middleware('ApiToken')
+             ->namespace($this->namespace)
+             ->group(function () {
+                 Route::post('account-status', array('as' => 'v1.account.status', 'uses' => 'ApiController@accountStatus'));
+             });
     }
 }

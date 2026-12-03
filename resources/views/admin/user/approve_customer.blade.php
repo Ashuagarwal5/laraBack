@@ -54,6 +54,9 @@
                                     <th>Dealer Name</th>
                                     <th>Profile Status</th>
                                     <th>Status</th>
+                                    @if ($approved_customers == 'Blocked Customers')
+                                        <th>Remark</th>
+                                    @endif
                                     <th>Create Date</th>
                                     <th>Action</th>
                                 </tr>
@@ -160,6 +163,13 @@
                             data: 'status',
                             name: 'status'
                         },
+                        @if ($approved_customers == 'Blocked Customers')
+                        {
+                            data: 'block_remark',
+                            name: 'block_remark',
+                            defaultContent: '-'
+                        },
+                        @endif
                         {
                             data: 'add_date',
                             name: 'created_at'

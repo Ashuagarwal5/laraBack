@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\User;
 use Closure;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
@@ -47,6 +48,14 @@ class ApiToken
         $token = $plain ? PersonalAccessToken::findToken($plain) : null;
         $user  = $token ? $token->tokenable : null;   // null if the account was deleted
 
+        // A blocked or deleted customer is refused in every mode, with a code
+        // the app turns into a popup before signing out.
+        if ($token && ($closed = $this->closedAccount($token, $user))) {
+            $this->record($request, $route, strtolower($closed['code']));
+
+            return response()->json($closed, 401);
+        }
+
         if ($user && $user->status !== 'Inactive' && User::isCustomerAccount($user->id)) {
             $identity = ['user_id' => $user->id];
             if (in_array($route, self::MOBILE_ROUTES, true)) {
@@ -70,6 +79,38 @@ class ApiToken
             'replyStatus'  => false,
             'replyMessage' => 'Please sign in again.',
         ], 401);
+    }
+
+    /** The reply for a blocked or deleted customer, or null if the account is open. */
+    protected function closedAccount($token, $user)
+    {
+        $account = $user ?: User::withTrashed()->find($token->tokenable_id);
+
+        if (!$account || $account->trashed()) {
+            $code    = 'ACCOUNT_DELETED';
+            $message = 'Your account has been deleted by the admin. If you need help, please contact your dealer.';
+        } elseif ($account->status === 'Inactive') {
+            $code    = 'ACCOUNT_BLOCKED';
+            $message = 'Your account has been blocked by the admin. If you need help, please contact your dealer.';
+        } else {
+            return null;
+        }
+
+        $dealer = $account && $account->dealer_id
+            ? DB::table('dealers')->where('user_id', $account->dealer_id)->first()
+            : null;
+
+        return [
+            'replyStatus'  => false,
+            'replyMessage' => $message,
+            'code'         => $code,
+            'remark'       => $account
+                ? ($code === 'ACCOUNT_DELETED' ? $account->delete_remark : $account->block_remark)
+                : null,
+            'dealer'       => $dealer
+                ? ['name' => $dealer->dealer_name, 'mobile' => $dealer->mobile_no]
+                : null,
+        ];
     }
 
     /**

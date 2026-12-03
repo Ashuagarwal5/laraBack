@@ -102,7 +102,9 @@ class ApiController extends Controller
         } else {
             try {
                 if (PhoneNumber::make($input['mobileno'], 'IN')->isOfType('mobile')) {
-                    $response = User::Applogin($input);
+                    // Checked first, so a deleted number gets no OTP and no new account.
+                    $response = $this->deletedAccountReply($input['mobileno'])
+                        ?: User::Applogin($input);
                 } else {
                     $response['replyStatus'] = false;
                     $response['replyMessage'] = "invalid number mobile no";
@@ -169,6 +171,45 @@ class ApiController extends Controller
 
         return response(json_encode($response), 200)
             ->header('Content-Type', 'application/json');
+    }
+
+    /** The reply for a number whose customer account the admin deleted, or null. */
+    protected function deletedAccountReply($mobileno)
+    {
+        // A live account with this number (customer or dealer) signs in as usual.
+        if (User::where('mobileno', $mobileno)->exists()
+            || DB::table('dealers')->where('mobile_no', $mobileno)->exists()) {
+            return null;
+        }
+
+        $deleted = User::onlyTrashed()
+            ->where('mobileno', $mobileno)
+            ->orderBy('deleted_at', 'desc')
+            ->first();
+
+        if (!$deleted) {
+            return null;
+        }
+
+        $dealer = $deleted->dealer_id
+            ? DB::table('dealers')->where('user_id', $deleted->dealer_id)->first()
+            : null;
+
+        return [
+            'replyStatus'  => false,
+            'replyMessage' => 'This mobile number belongs to an account that was deleted by the admin. Please use another number or contact your dealer.',
+            'code'         => 'ACCOUNT_DELETED',
+            'remark'       => $deleted->delete_remark,
+            'dealer'       => $dealer
+                ? ['name' => $dealer->dealer_name, 'mobile' => $dealer->mobile_no]
+                : null,
+        ];
+    }
+
+    # Nothing to do here: ApiToken has already refused a blocked or deleted account.
+    public function accountStatus()
+    {
+        return response()->json(['replyStatus' => true]);
     }
 
     # Sign out: cancels the token and stops pushes to this device. The account

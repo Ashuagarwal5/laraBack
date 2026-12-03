@@ -88,6 +88,7 @@
                                     <th>Dealer Name</th>
                                     <th>Profile Status</th>
                                     <th>Deleted On</th>
+                                    <th>Remark</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
@@ -102,6 +103,7 @@
                                         <td>{{ $customer->profile_status }}</td>
                                         {{-- data-order keeps the column sorted by date, not by text --}}
                                         <td data-order="{{ optional($customer->deleted_at)->timestamp }}">{{ optional($customer->deleted_at)->format('d M Y') }}</td>
+                                        <td>{{ $customer->delete_remark ?: '-' }}</td>
                                         <td>
                                             <div class="deleted-actions">
                                                 <a title="View Profile" class="btn btn-info" href="{{ route('user.show', $customer->id) }}" data-toggle="modal" data-target="#modal-email"><i class="fa fa-eye"></i></a>

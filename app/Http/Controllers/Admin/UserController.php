@@ -1020,13 +1020,15 @@ class UserController extends Controller
             if ($user->status == "Active") {
                 $type='Block';
                 $question = 'Block ' . $user->full_name . '? They will not be able to use the app until unblocked.';
+                $askRemark = true;
             }
             else{
                 $type='UnBlock';
                 $question = 'Unblock ' . $user->full_name . '? They will be able to use the app again.';
             }
             $confirm_route  = route('approve-status', ['id' => $id]);
-            return View('admin/layouts/status_modal_confirmation', compact('error', 'model', 'confirm_route', 'type', 'question'));
+            $askRemark = $askRemark ?? false;
+            return View('admin/layouts/status_modal_confirmation', compact('error', 'model', 'confirm_route', 'type', 'question', 'askRemark'));
         }
     }
 
@@ -1036,6 +1038,9 @@ class UserController extends Controller
         if(!empty($user))
         {
             if ($user->status == "Active") {
+                if ($this->remarkFromRequest() === null) {
+                    return redirect()->back()->with(['message' => 'A remark is required to block a customer', 'alert-type' => 'error']);
+                }
                 $type1='Inactive';
                 $type='Profile Blocked';
             }
@@ -1044,7 +1049,11 @@ class UserController extends Controller
                 $type='Profile UnBlock';
             }
 
-            app_modal::where('id', $id)->update(['status' => $type1]);
+            // The reason is kept only while the account stays blocked.
+            app_modal::where('id', $id)->update([
+                'status'       => $type1,
+                'block_remark' => $type1 == 'Inactive' ? $this->remarkFromRequest() : null,
+            ]);
 
             // if ($type1=='Reject' && $user->DeviceToken!="0")
             // {
@@ -1119,11 +1128,25 @@ class UserController extends Controller
         $model = $this->manager_name;
         $confirm_route = $error = null;
         $confirm_route = route('delete/admin_user', ['id' => $id]);
-        return View('admin/layouts/delete_modal_confirmation', compact('error', 'model', 'confirm_route'));
+        $askRemark = true;
+        return View('admin/layouts/delete_modal_confirmation', compact('error', 'model', 'confirm_route', 'askRemark'));
+    }
+
+    /** The admin's reason from a confirmation popup, or null. */
+    private function remarkFromRequest()
+    {
+        $remark = trim((string) request('remark'));
+
+        return $remark === '' ? null : mb_substr($remark, 0, 255);
     }
 
     public function destroy($id = null)
     {
+        // Checked before anything is removed, the profile photo included.
+        if ($this->remarkFromRequest() === null) {
+            return redirect()->back()->with(['message' => 'A remark is required to delete a customer', 'alert-type' => 'error']);
+        }
+
         $detail = app_modal::where('id', $id)->first();
         if (isset($detail->profile_photo)) {
             $folderName = '/' . $this->folder_name;
@@ -1132,10 +1155,10 @@ class UserController extends Controller
         }
         $type = "Profile Deleted";
         $output = SendMessage::getSendMessage($type, $id);
+        app_modal::where('id', $id)->update(['delete_remark' => $this->remarkFromRequest()]);
         app_modal::where('id', $id)->delete();
       
-        $success = $this->manager_name . " Deleted Succesfully";
-        return redirect($this->manager_url)->with('success', $success);
+        return redirect()->route('users-trash')->with(['message' => 'Customer deleted', 'alert-type' => 'success']);
     }
 
     public function getModalDeleteDocument($id = null)
@@ -1215,6 +1238,7 @@ class UserController extends Controller
             return redirect()->route('users-trash')->with(['message' => $problem, 'alert-type' => 'error']);
         }
         $user->restore();
+        app_modal::where('id', $user->id)->update(['delete_remark' => null]);
 
         return redirect()->route('users-trash')->with(['message' => 'Customer restored', 'alert-type' => 'success']);
     }

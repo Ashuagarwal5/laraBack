@@ -97,6 +97,7 @@ die; ?>
 	</style>
 	@yield('header_styles')
 	<link href="{{ asset('assets/admin/css/responsive.css') }}?v=4" rel="stylesheet" type="text/css" />
+	<link href="{{ asset('assets/admin/css/profile-menu.css') }}?v=3" rel="stylesheet" type="text/css" />
 
 <body class="skin-josh">
 	{{-- <div id="overlay">
@@ -128,58 +129,33 @@ die; ?>
 			<div class="navbar-right">
 				<ul class="nav navbar-nav">
 					<li class="dropdown user user-menu">
+						<?php
+							$pmUser = Sentinel::getUser();
+							$pmName = trim($pmUser->first_name . ' ' . $pmUser->last_name);
+							$pmPic = $pmUser->pic ? url('/') . '/uploads/users/' . $pmUser->pic : asset('assets/admin/img/avatar-man.jpg');
+						?>
 						<a href="#" class="dropdown-toggle" data-toggle="dropdown">
-							@if (Sentinel::getUser()->pic)
-							<img src="{!! url('/') . '/uploads/users/' . Sentinel::getUser()->pic !!}" alt="img"
-								class="img-circle img-responsive pull-left" height="35px" width="35px" />
-							@else
-							<img src="{!! asset('assets/admin/img/avatar-man.jpg') !!} " width="27px"
-								class="img-circle img-responsive pull-left" height="27px" alt="riot">
-							@endif
-							<div class="riot">
-								<div>
-									{{ Sentinel::getUser()->first_name }} {{ Sentinel::getUser()->last_name }}
-									<span>
-										<i class="caret"></i>
-									</span>
-								</div>
-							</div>
+							<img src="{{ $pmPic }}" alt="" class="pm-avatar">
+							<span class="pm-name hidden-xs">{{ $pmName }}</span>
+							<i class="caret"></i>
 						</a>
-						<ul class="dropdown-menu">
-							<!-- User image -->
-							<li class="user-header bg-light-blue">
-								@if (Sentinel::getUser()->pic)
-								<img src="{!! url('/') . '/uploads/users/' . Sentinel::getUser()->pic !!}" alt="img" class="img-circle img-bor" />
-								@else
-								<img src="{!! asset('assets/admin/img/avatar-man.jpg') !!}" class="img-responsive img-circle"
-									alt="User Image">
-								@endif
-								<p class="topprofiletext">{{ Sentinel::getUser()->first_name }}
-									{{ Sentinel::getUser()->last_name }}
-								</p>
+						<ul class="dropdown-menu pm-panel">
+							<li class="pm-head">
+								<img src="{{ $pmPic }}" alt="">
+								<strong>{{ $pmName }}</strong>
+								<small>{{ $pmUser->email }}</small>
 							</li>
-							<!-- Menu Body -->
-
-							<li role="presentation"></li>
 							<li>
-
-								<a href="{{ route('admin.edit.profile') }}">
-									<i class="livicon" data-name="user" data-s="18"></i>
-									Profile Settings
+								<a class="pm-item" href="{{ route('admin.edit.profile') }}">
+									<i class="fa fa-user pm-icon"></i> Profile Settings
 								</a>
-
 							</li>
-							<li role="presentation"></li>
+							<li class="pm-divider" role="separator"></li>
 							<li>
-
-								<a href="{{ route('admin.logout') }}">
-									<i class="livicon" data-name="sign-out" data-s="18"></i>
-									Logout
+								<a class="pm-item pm-logout" href="{{ route('admin.logout') }}">
+									<i class="fa fa-sign-out pm-icon"></i> Logout
 								</a>
-
 							</li>
-							<!-- Menu Footer-->
-
 						</ul>
 					</li>
 				</ul>

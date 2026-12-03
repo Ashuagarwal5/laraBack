@@ -13,206 +13,727 @@
 <link rel="stylesheet" media="all" href="{{ asset('assets/admin/vendors/bower-jvectormap/css/jquery-jvectormap-1.2.2.css') }}" />
 <link rel="stylesheet" href="{{ asset('assets/admin/vendors/animate/animate.min.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/admin/css/pages/only_dashboard.css') }}" />
+<link rel="stylesheet" href="{{ asset('assets/admin/css/dashboard-cards.css') }}?v=4">
 <meta name="_token" content="{{ csrf_token() }}">
 <link rel="stylesheet" type="text/css" href="{{ asset('assets/admin/vendors/bootstrap-datepicker/css/bootstrap-datepicker.css') }}">
 <link rel="stylesheet" type="text/css" href="{{ asset('assets/admin/css/toastr.css') }}">
 <style>
 	/* User registrations card */
-	.reg-card { background: #fff; border-radius: 6px; border-top: 3px solid #418bca; box-shadow: 0 2px 10px rgba(35, 34, 46, .08); margin-bottom: 20px; }
-	.reg-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid #eef0f4; }
-	.reg-title { margin: 0; font-size: 18px; font-weight: 600; color: #23222e; }
-	.reg-sub { margin: 4px 0 0; font-size: 13px; color: #6b7080; }
-	.reg-range { display: inline-flex; padding: 3px; background: #f1f2f6; border-radius: 20px; }
-	.reg-range button { border: 0; background: transparent; padding: 5px 16px; border-radius: 17px; font-size: 12px; font-weight: 600; color: #6b7080; }
-	.reg-range button.active { background: #23222e; color: #fff; }
-	.reg-range button:focus-visible { outline: 2px solid #418bca; outline-offset: 2px; }
-	.reg-stats { display: flex; flex-wrap: wrap; padding: 16px 22px 0; }
-	.reg-stat { min-width: 160px; margin: 0 36px 8px 0; padding-left: 12px; border-left: 3px solid #418bca; }
-	.reg-stat:nth-child(2) { border-color: #f89a14; }
-	.reg-stat:nth-child(3) { border-color: #01bc8c; }
-	.reg-stat span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #6b7080; }
-	.reg-stat strong { display: block; font-size: 24px; line-height: 1.3; color: #23222e; }
-	.reg-body { padding: 10px 22px 16px; }
-	#chartContainer { position: relative; height: 300px; }
-	#chartContainer canvas { height: 300px !important; }
-	.reg-empty { display: flex; align-items: center; justify-content: center; height: 300px; color: #6b7080; font-size: 15px; }
+	.reg-card {
+		background: #fff;
+		border-radius: 6px;
+		border-top: 3px solid #418bca;
+		box-shadow: 0 2px 10px rgba(35, 34, 46, .08);
+		margin-bottom: 20px;
+	}
+
+	.reg-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		padding: 18px 22px;
+		border-bottom: 1px solid #eef0f4;
+	}
+
+	.reg-title {
+		margin: 0;
+		font-size: 18px;
+		font-weight: 600;
+		color: #23222e;
+	}
+
+	.reg-sub {
+		margin: 4px 0 0;
+		font-size: 13px;
+		color: #6b7080;
+	}
+
+	.reg-range {
+		display: inline-flex;
+		padding: 3px;
+		background: #f1f2f6;
+		border-radius: 20px;
+	}
+
+	.reg-range button {
+		border: 0;
+		background: transparent;
+		padding: 5px 16px;
+		border-radius: 17px;
+		font-size: 12px;
+		font-weight: 600;
+		color: #6b7080;
+	}
+
+	.reg-range button.active {
+		background: #23222e;
+		color: #fff;
+	}
+
+	.reg-range button:focus-visible {
+		outline: 2px solid #418bca;
+		outline-offset: 2px;
+	}
+
+	.reg-stats {
+		display: flex;
+		flex-wrap: wrap;
+		padding: 16px 22px 0;
+	}
+
+	.reg-stat {
+		min-width: 160px;
+		margin: 0 36px 8px 0;
+		padding-left: 12px;
+		border-left: 3px solid #418bca;
+	}
+
+	.reg-stat:nth-child(2) {
+		border-color: #f89a14;
+	}
+
+	.reg-stat:nth-child(3) {
+		border-color: #01bc8c;
+	}
+
+	.reg-stat span {
+		display: block;
+		font-size: 11px;
+		text-transform: uppercase;
+		letter-spacing: .5px;
+		color: #6b7080;
+	}
+
+	.reg-stat strong {
+		display: block;
+		font-size: 24px;
+		line-height: 1.3;
+		color: #23222e;
+	}
+
+	.reg-body {
+		padding: 10px 22px 16px;
+	}
+
+	#chartContainer {
+		position: relative;
+		height: 300px;
+	}
+
+	#chartContainer canvas {
+		height: 300px !important;
+	}
+
+	.reg-empty {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 300px;
+		color: #6b7080;
+		font-size: 15px;
+	}
 
 	/* To do list card (shares .reg-card with the chart) */
-	.todo-count { padding: 4px 12px; border-radius: 12px; background: #f1f2f6; font-size: 12px; font-weight: 600; color: #6b7080; }
-	.todo-list { height: 300px; overflow-y: auto; margin: 0; padding: 6px 22px; list-style: none; }
-	.todo-item { display: flex; align-items: center; padding: 11px 0; border-bottom: 1px solid #eef0f4; }
-	.todo-item input[type=checkbox] { flex: 0 0 auto; width: 17px; height: 17px; margin: 0 12px 0 0; cursor: pointer; }
-	.todo-main { flex: 1; min-width: 0; }
-	.todo-text { display: block; font-size: 14px; color: #23222e; word-wrap: break-word; }
-	.todo-date { display: inline-block; margin-top: 3px; font-size: 11px; color: #6b7080; }
-	.todo-item.overdue .todo-date { color: #c9302c; font-weight: 600; }
-	.todo-item.done .todo-text { color: #8a8f9c; text-decoration: line-through; }
-	.todo-btn { flex: 0 0 auto; border: 0; background: transparent; padding: 6px 8px; margin-left: 2px; border-radius: 4px; color: #8a8f9c; }
-	.todo-btn:hover, .todo-btn:focus { background: #f1f2f6; color: #23222e; }
-	.todo-btn.todo-remove:hover { color: #c9302c; }
-	.todo-edit { width: 100%; padding: 4px 8px; border: 1px solid #418bca; border-radius: 4px; }
-	.todo-save, .todo-cancel { flex: 0 0 auto; align-self: flex-start; height: 30px; margin-left: 8px; padding: 0 14px; border-radius: 4px; font-size: 12px; font-weight: 600; }
-	.todo-save { border: 0; background: #23222e; color: #fff; }
-	.todo-save:disabled { opacity: .6; }
-	.todo-cancel { border: 1px solid #d9dce3; background: #fff; color: #6b7080; }
-	.todo-empty { padding: 110px 0; text-align: center; color: #6b7080; }
-	.todo-form { display: flex; flex-wrap: wrap; padding: 14px 22px 18px; border-top: 1px solid #eef0f4; background: #fafbfc; border-radius: 0 0 6px 6px; }
-	.todo-form input.form-control { height: 38px; border-radius: 4px; margin: 0 8px 8px 0; }
-	.todo-form #task_description { flex: 1 1 180px; width: auto; }
-	.todo-form #task_deadline { flex: 0 1 140px; width: 140px; }
-	.todo-form button { height: 38px; padding: 0 18px; border: 0; border-radius: 4px; background: #23222e; color: #fff; font-weight: 600; }
-	.todo-form button:disabled { opacity: .6; }
-	.todo-error { flex-basis: 100%; margin: 0; color: #c9302c; font-size: 12px; }
+	.todo-count {
+		padding: 4px 12px;
+		border-radius: 12px;
+		background: #f1f2f6;
+		font-size: 12px;
+		font-weight: 600;
+		color: #6b7080;
+	}
+
+	.todo-list {
+		height: 300px;
+		overflow-y: auto;
+		margin: 0;
+		padding: 6px 22px;
+		list-style: none;
+	}
+
+	.todo-item {
+		display: flex;
+		align-items: center;
+		padding: 11px 0;
+		border-bottom: 1px solid #eef0f4;
+	}
+
+	.todo-item input[type=checkbox] {
+		flex: 0 0 auto;
+		width: 17px;
+		height: 17px;
+		margin: 0 12px 0 0;
+		cursor: pointer;
+	}
+
+	.todo-main {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.todo-text {
+		display: block;
+		font-size: 14px;
+		color: #23222e;
+		word-wrap: break-word;
+	}
+
+	.todo-date {
+		display: inline-block;
+		margin-top: 3px;
+		font-size: 11px;
+		color: #6b7080;
+	}
+
+	.todo-item.overdue .todo-date {
+		color: #c9302c;
+		font-weight: 600;
+	}
+
+	.todo-item.done .todo-text {
+		color: #8a8f9c;
+		text-decoration: line-through;
+	}
+
+	.todo-btn {
+		flex: 0 0 auto;
+		border: 0;
+		background: transparent;
+		padding: 6px 8px;
+		margin-left: 2px;
+		border-radius: 4px;
+		color: #8a8f9c;
+	}
+
+	.todo-btn:hover,
+	.todo-btn:focus {
+		background: #f1f2f6;
+		color: #23222e;
+	}
+
+	.todo-btn.todo-remove:hover {
+		color: #c9302c;
+	}
+
+	.todo-edit {
+		width: 100%;
+		padding: 4px 8px;
+		border: 1px solid #418bca;
+		border-radius: 4px;
+	}
+
+	.todo-save,
+	.todo-cancel {
+		flex: 0 0 auto;
+		align-self: flex-start;
+		height: 30px;
+		margin-left: 8px;
+		padding: 0 14px;
+		border-radius: 4px;
+		font-size: 12px;
+		font-weight: 600;
+	}
+
+	.todo-save {
+		border: 0;
+		background: #23222e;
+		color: #fff;
+	}
+
+	.todo-save:disabled {
+		opacity: .6;
+	}
+
+	.todo-cancel {
+		border: 1px solid #d9dce3;
+		background: #fff;
+		color: #6b7080;
+	}
+
+	.todo-empty {
+		padding: 110px 0;
+		text-align: center;
+		color: #6b7080;
+	}
+
+	.todo-form {
+		display: flex;
+		flex-wrap: wrap;
+		padding: 14px 22px 18px;
+		border-top: 1px solid #eef0f4;
+		background: #fafbfc;
+		border-radius: 0 0 6px 6px;
+	}
+
+	.todo-form input.form-control {
+		height: 38px;
+		border-radius: 4px;
+		margin: 0 8px 8px 0;
+	}
+
+	.todo-form #task_description {
+		flex: 1 1 180px;
+		width: auto;
+	}
+
+	.todo-form #task_deadline {
+		flex: 0 1 140px;
+		width: 140px;
+	}
+
+	.todo-form button {
+		height: 38px;
+		padding: 0 18px;
+		border: 0;
+		border-radius: 4px;
+		background: #23222e;
+		color: #fff;
+		font-weight: 600;
+	}
+
+	.todo-form button:disabled {
+		opacity: .6;
+	}
+
+	.todo-error {
+		flex-basis: 100%;
+		margin: 0;
+		color: #c9302c;
+		font-size: 12px;
+	}
 
 	/* Activity calendar card (FullCalendar 2 overrides) */
-	.cal-add { height: 36px; padding: 0 16px; border: 0; border-radius: 4px; background: #23222e; color: #fff; font-size: 13px; font-weight: 600; }
-	.cal-add:hover { background: #418bca; }
-	.cal-add .glyphicon { margin-right: 4px; font-size: 11px; }
-	.cal-body { padding: 16px 22px 20px; }
-	.cal-card #calendar .fc-toolbar { margin-bottom: 14px; }
-	.cal-card #calendar .fc-toolbar h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 32px; color: #23222e; }
-	.cal-card #calendar .fc-button { height: 32px; padding: 0 12px; border: 0; border-radius: 4px; margin-left: 4px; background: #f1f2f6; box-shadow: none; text-shadow: none; text-transform: capitalize; font-size: 12px; font-weight: 600; color: #23222e; }
-	.cal-card #calendar .fc-button:hover { background: #e4e6ee; }
-	.cal-card #calendar .fc-button.fc-state-active { background: #23222e; color: #fff; }
-	.cal-card #calendar .fc-button.fc-state-disabled { opacity: .5; }
+	.cal-add {
+		height: 36px;
+		padding: 0 16px;
+		border: 0;
+		border-radius: 4px;
+		background: #23222e;
+		color: #fff;
+		font-size: 13px;
+		font-weight: 600;
+	}
+
+	.cal-add:hover {
+		background: #418bca;
+	}
+
+	.cal-add .glyphicon {
+		margin-right: 4px;
+		font-size: 11px;
+	}
+
+	.cal-body {
+		padding: 16px 22px 20px;
+	}
+
+	.cal-card #calendar .fc-toolbar {
+		margin-bottom: 14px;
+	}
+
+	.cal-card #calendar .fc-toolbar h2 {
+		margin: 0;
+		font-size: 18px;
+		font-weight: 600;
+		line-height: 32px;
+		color: #23222e;
+	}
+
+	.cal-card #calendar .fc-button {
+		height: 32px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 4px;
+		margin-left: 4px;
+		background: #f1f2f6;
+		box-shadow: none;
+		text-shadow: none;
+		text-transform: capitalize;
+		font-size: 12px;
+		font-weight: 600;
+		color: #23222e;
+	}
+
+	.cal-card #calendar .fc-button:hover {
+		background: #e4e6ee;
+	}
+
+	.cal-card #calendar .fc-button.fc-state-active {
+		background: #23222e;
+		color: #fff;
+	}
+
+	.cal-card #calendar .fc-button.fc-state-disabled {
+		opacity: .5;
+	}
+
 	.cal-card #calendar .fc-widget-header,
-	.cal-card #calendar .fc-widget-content { border-color: #eef0f4; }
-	.cal-card #calendar th.fc-day-header { padding: 8px 0; background: #fafbfc; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: #6b7080; }
+	.cal-card #calendar .fc-widget-content {
+		border-color: #eef0f4;
+	}
+
+	.cal-card #calendar th.fc-day-header {
+		padding: 8px 0;
+		background: #fafbfc;
+		font-size: 11px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: .5px;
+		color: #6b7080;
+	}
+
 	.cal-card #calendar .fc-bg td,
-	.cal-card #calendar .fc-content-skeleton td { background-image: none; }
-	.cal-card #calendar .fc-content-skeleton .fc-day-number { padding: 5px 8px; background: transparent; font-size: 12px; color: #23222e; }
-	.cal-card #calendar .fc-content-skeleton .fc-day-number.fc-other-month { color: #b6bac6; opacity: 1; }
-	.cal-card #calendar td.fc-today { background: #eaf3fb; }
-	.cal-card #calendar .fc-content-skeleton .fc-day-number.fc-today { background: transparent; font-weight: 700; color: #418bca; }
-	.cal-card #calendar .fc-event { border: 0; border-radius: 3px; padding: 2px 5px; font-size: 11px; }
+	.cal-card #calendar .fc-content-skeleton td {
+		background-image: none;
+	}
+
+	.cal-card #calendar .fc-content-skeleton .fc-day-number {
+		padding: 5px 8px;
+		background: transparent;
+		font-size: 12px;
+		color: #23222e;
+	}
+
+	.cal-card #calendar .fc-content-skeleton .fc-day-number.fc-other-month {
+		color: #b6bac6;
+		opacity: 1;
+	}
+
+	.cal-card #calendar td.fc-today {
+		background: #eaf3fb;
+	}
+
+	.cal-card #calendar .fc-content-skeleton .fc-day-number.fc-today {
+		background: transparent;
+		font-weight: 700;
+		color: #418bca;
+	}
+
+	.cal-card #calendar .fc-event {
+		border: 0;
+		border-radius: 3px;
+		padding: 2px 5px;
+		font-size: 11px;
+	}
 
 	/* Activity popups */
-	.act-modal .modal-content { border: 0; border-radius: 8px; overflow: hidden; }
-	.act-modal .modal-header { padding: 16px 22px; background: #fff; border-top: 3px solid #418bca; border-bottom: 1px solid #eef0f4; }
-	.act-modal .modal-title { font-size: 17px; font-weight: 600; color: #23222e; }
-	.act-modal .modal-body { padding: 18px 22px 6px; }
-	.act-modal .modal-body > form label, .act-modal label[for], .act-modal legend { margin: 0 0 6px; border: 0; font-size: 12px; font-weight: 600; color: #6b7080; }
-	.act-modal .form-control { height: 40px; margin-bottom: 14px; border-radius: 4px; }
-	.act-modal .modal-footer { padding: 14px 22px; border-top: 1px solid #eef0f4; background: #fafbfc; }
-	.act-modal .act-btn { height: 36px; margin-left: 8px; padding: 0 18px; font-size: 13px; }
-	.act-types { display: flex; flex-wrap: wrap; }
-	.act-type { margin: 0 8px 8px 0; cursor: pointer; }
-	.act-type input { position: absolute; opacity: 0; }
-	.act-type span { display: flex; align-items: center; padding: 7px 14px; border: 1px solid #d9dce3; border-radius: 18px; font-size: 12px; font-weight: 600; color: #23222e; }
-	.act-type i { width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; background: var(--act); }
-	.act-type input:checked + span { border-color: var(--act); box-shadow: 0 0 0 1px var(--act); }
-	.act-type input:focus-visible + span { outline: 2px solid #23222e; outline-offset: 2px; }
-	.act-primary { --act: #418bca; }
-	.act-success { --act: #01bc8c; }
-	.act-info { --act: #5bc0de; }
-	.act-warning { --act: #f89a14; }
-	.act-danger { --act: #ef6f6c; }
-	.act-default { --act: #a9b6bc; }
-	.act-name { font-size: 16px; font-weight: 600; color: #23222e; word-wrap: break-word; }
-	.act-delete { float: left; border: 0; border-radius: 4px; background: #c9302c; color: #fff; font-weight: 600; margin-left: 0 !important; }
-	.act-error { color: #c9302c; font-size: 12px; }
-	#calendar .fc-event { cursor: pointer; }
+	.act-modal .modal-content {
+		border: 0;
+		border-radius: 8px;
+		overflow: hidden;
+	}
+
+	.act-modal .modal-header {
+		padding: 16px 22px;
+		background: #fff;
+		border-top: 3px solid #418bca;
+		border-bottom: 1px solid #eef0f4;
+	}
+
+	.act-modal .modal-title {
+		font-size: 17px;
+		font-weight: 600;
+		color: #23222e;
+	}
+
+	.act-modal .modal-body {
+		padding: 18px 22px 6px;
+	}
+
+	.act-modal .modal-body>form label,
+	.act-modal label[for],
+	.act-modal legend {
+		margin: 0 0 6px;
+		border: 0;
+		font-size: 12px;
+		font-weight: 600;
+		color: #6b7080;
+	}
+
+	.act-modal .form-control {
+		height: 40px;
+		margin-bottom: 14px;
+		border-radius: 4px;
+	}
+
+	.act-modal .modal-footer {
+		padding: 14px 22px;
+		border-top: 1px solid #eef0f4;
+		background: #fafbfc;
+	}
+
+	.act-modal .act-btn {
+		height: 36px;
+		margin-left: 8px;
+		padding: 0 18px;
+		font-size: 13px;
+	}
+
+	.act-types {
+		display: flex;
+		flex-wrap: wrap;
+	}
+
+	.act-type {
+		margin: 0 8px 8px 0;
+		cursor: pointer;
+	}
+
+	.act-type input {
+		position: absolute;
+		opacity: 0;
+	}
+
+	.act-type span {
+		display: flex;
+		align-items: center;
+		padding: 7px 14px;
+		border: 1px solid #d9dce3;
+		border-radius: 18px;
+		font-size: 12px;
+		font-weight: 600;
+		color: #23222e;
+	}
+
+	.act-type i {
+		width: 10px;
+		height: 10px;
+		margin-right: 7px;
+		border-radius: 50%;
+		background: var(--act);
+	}
+
+	.act-type input:checked+span {
+		border-color: var(--act);
+		box-shadow: 0 0 0 1px var(--act);
+	}
+
+	.act-type input:focus-visible+span {
+		outline: 2px solid #23222e;
+		outline-offset: 2px;
+	}
+
+	.act-primary {
+		--act: #418bca;
+	}
+
+	.act-success {
+		--act: #01bc8c;
+	}
+
+	.act-info {
+		--act: #5bc0de;
+	}
+
+	.act-warning {
+		--act: #f89a14;
+	}
+
+	.act-danger {
+		--act: #ef6f6c;
+	}
+
+	.act-default {
+		--act: #a9b6bc;
+	}
+
+	.act-name {
+		font-size: 16px;
+		font-weight: 600;
+		color: #23222e;
+		word-wrap: break-word;
+	}
+
+	.act-delete {
+		float: left;
+		border: 0;
+		border-radius: 4px;
+		background: #c9302c;
+		color: #fff;
+		font-weight: 600;
+		margin-left: 0 !important;
+	}
+
+	.act-error {
+		color: #c9302c;
+		font-size: 12px;
+	}
+
+	#calendar .fc-event {
+		cursor: pointer;
+	}
 
 	/* Activity popups: premium finish */
-	.act-modal .modal-dialog { width: auto; max-width: 500px; margin: 90px auto 20px; padding: 0 12px; }
-	.act-modal .modal-dialog.act-narrow { max-width: 400px; }
-	.act-modal .modal-content { border-radius: 10px; box-shadow: 0 24px 60px rgba(35, 34, 46, .35); }
-	.act-modal .modal-header { padding: 20px 26px 18px; background: #23222e; border-top: 0; border-bottom: 3px solid #418bca; }
-	.act-modal .modal-title { color: #fff; font-size: 18px; }
-	.act-modal .act-sub { margin: 4px 0 0; font-size: 12px; color: #b9bccb; }
-	.act-modal .close { color: #fff; opacity: .7; text-shadow: none; font-size: 24px; }
-	.act-modal .close:hover, .act-modal .close:focus { opacity: 1; }
-	.act-modal .modal-body { padding: 22px 26px 8px; }
-	.act-modal label[for], .act-modal legend { display: block; width: auto; text-transform: uppercase; letter-spacing: .5px; font-size: 11px; }
-	.act-modal .form-control { height: 44px; margin-bottom: 18px; padding: 0 14px; border: 1px solid #e0e3ea; border-radius: 6px; background: #fafbfc; box-shadow: none; font-size: 14px; }
-	.act-modal .form-control:focus { border-color: #418bca; background: #fff; box-shadow: 0 0 0 3px rgba(65, 139, 202, .18); }
-	.act-types { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: 8px; margin-bottom: 8px; }
-	.act-type { margin: 0; }
-	.act-type span { justify-content: center; padding: 9px 6px; border-radius: 6px; background: #fff; }
-	.act-type input:checked + span { background: #f4f6fa; }
-	.act-modal .modal-footer { padding: 16px 26px; }
-	.act-modal .act-btn { height: 40px; min-width: 96px; border-radius: 6px; }
-	.act-modal .todo-save.act-btn:hover { background: #418bca; }
-	.act-modal .act-delete { min-width: 90px; background: #fff; border: 1px solid #ef6f6c; color: #c9302c; }
-	.act-modal .act-delete:hover { background: #c9302c; border-color: #c9302c; color: #fff; }
-	.act-view { padding-left: 14px; border-left: 4px solid #418bca; margin-bottom: 12px; }
-	.act-view .act-name { margin: 0 0 4px; font-size: 18px; }
-	.act-view .reg-sub { margin: 0; }
+	.act-modal .modal-dialog {
+		width: auto;
+		max-width: 500px;
+		margin: 90px auto 20px;
+		padding: 0 12px;
+	}
+
+	.act-modal .modal-dialog.act-narrow {
+		max-width: 400px;
+	}
+
+	.act-modal .modal-content {
+		border-radius: 10px;
+		box-shadow: 0 24px 60px rgba(35, 34, 46, .35);
+	}
+
+	.act-modal .modal-header {
+		padding: 20px 26px 18px;
+		background: #23222e;
+		border-top: 0;
+		border-bottom: 3px solid #418bca;
+	}
+
+	.act-modal .modal-title {
+		color: #fff;
+		font-size: 18px;
+	}
+
+	.act-modal .act-sub {
+		margin: 4px 0 0;
+		font-size: 12px;
+		color: #b9bccb;
+	}
+
+	.act-modal .close {
+		color: #fff;
+		opacity: .7;
+		text-shadow: none;
+		font-size: 24px;
+	}
+
+	.act-modal .close:hover,
+	.act-modal .close:focus {
+		opacity: 1;
+	}
+
+	.act-modal .modal-body {
+		padding: 22px 26px 8px;
+	}
+
+	.act-modal label[for],
+	.act-modal legend {
+		display: block;
+		width: auto;
+		text-transform: uppercase;
+		letter-spacing: .5px;
+		font-size: 11px;
+	}
+
+	.act-modal .form-control {
+		height: 44px;
+		margin-bottom: 18px;
+		padding: 0 14px;
+		border: 1px solid #e0e3ea;
+		border-radius: 6px;
+		background: #fafbfc;
+		box-shadow: none;
+		font-size: 14px;
+	}
+
+	.act-modal .form-control:focus {
+		border-color: #418bca;
+		background: #fff;
+		box-shadow: 0 0 0 3px rgba(65, 139, 202, .18);
+	}
+
+	.act-types {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		grid-gap: 8px;
+		margin-bottom: 8px;
+	}
+
+	.act-type {
+		margin: 0;
+	}
+
+	.act-type span {
+		justify-content: center;
+		padding: 9px 6px;
+		border-radius: 6px;
+		background: #fff;
+	}
+
+	.act-type input:checked+span {
+		background: #f4f6fa;
+	}
+
+	.act-modal .modal-footer {
+		padding: 16px 26px;
+	}
+
+	.act-modal .act-btn {
+		height: 40px;
+		min-width: 96px;
+		border-radius: 6px;
+	}
+
+	.act-modal .todo-save.act-btn:hover {
+		background: #418bca;
+	}
+
+	.act-modal .act-delete {
+		min-width: 90px;
+		background: #fff;
+		border: 1px solid #ef6f6c;
+		color: #c9302c;
+	}
+
+	.act-modal .act-delete:hover {
+		background: #c9302c;
+		border-color: #c9302c;
+		color: #fff;
+	}
+
+	.act-view {
+		padding-left: 14px;
+		border-left: 4px solid #418bca;
+		margin-bottom: 12px;
+	}
+
+	.act-view .act-name {
+		margin: 0 0 4px;
+		font-size: 18px;
+	}
+
+	.act-view .reg-sub {
+		margin: 0;
+	}
 
 	/* Calendar and to do cards side by side at the same height */
 	@media (min-width: 768px) {
-		.dash-pair { display: flex; align-items: stretch; }
-		.dash-pair:before, .dash-pair:after { display: none; }
-		.dash-pair > div { display: flex; flex-direction: column; }
-		.dash-pair .reg-card { display: flex; flex: 1; flex-direction: column; }
+		.dash-pair {
+			display: flex;
+			align-items: stretch;
+		}
+
+		.dash-pair:before,
+		.dash-pair:after {
+			display: none;
+		}
+
+		.dash-pair>div {
+			display: flex;
+			flex-direction: column;
+		}
+
+		.dash-pair .reg-card {
+			display: flex;
+			flex: 1;
+			flex-direction: column;
+		}
+
 		/* the task list takes the spare space, so the add form stays at the bottom */
-		.dash-pair .todo-list { flex: 1 1 0; height: auto; min-height: 300px; }
-	}
-
-	/* Stat cards: a flex grid, so every card in a line is the same height.
-       With plain floats, one taller card pushed the next ones out of line. */
-	/* As many cards per line as fit, up to three. This follows the width left
-       for the page, which is less than the screen when the sidebar is open. */
-	.dash-stats {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(max(230px, 30%), 1fr));
-	}
-
-	/* Bootstrap's clearfix would otherwise take up a place in the grid */
-	.dash-stats:before,
-	.dash-stats:after {
-		display: none;
-	}
-
-	.dash-stats>.dash-stat {
-		display: flex;
-		float: none;
-		width: auto;
-	}
-
-	.dash-stat>div {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		width: 100%;
-	}
-
-	.dash-stat .square_boxs .row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin: 0;
-		padding: 0;
-	}
-
-	.dash-stat .square_boxs .row:before,
-	.dash-stat .square_boxs .row:after {
-		display: none;
-	}
-
-	.dash-stat .square_box {
-		flex: 1;
-		float: none !important;
-		width: auto;
-		min-width: 0;
-		padding: 0 10px 0 0;
-		text-align: left;
-	}
-
-	.dash-stat .square_box span,
-	.dash-stat .square_box .number {
-		display: block;
-		float: none;
-	}
-
-	.dash-stat .square_box .number {
-		font-size: 28px;
-		white-space: nowrap;
-	}
-
-	.dash-stat .livicon {
-		flex: 0 0 auto;
-		float: none !important;
+		.dash-pair .todo-list {
+			flex: 1 1 0;
+			height: auto;
+			min-height: 300px;
+		}
 	}
 </style>
 
@@ -239,115 +760,49 @@ $privileges=json_decode($users->privileges,true);
 	</div>
 </section>
 <section class="content">
-	<div class="row dash-stats">
-
-		<div class="col-xs-12 margin_10 dash-stat animated fadeInLeftBig">
-			<div class="redbg no-radius">
-				<div class="panel-body squarebox square_boxs">
-					<div class="col-xs-12 pull-left nopadmar">
-						<div class="row">
-							<div class="square_box col-xs-7 text-right">
-								<span>Total Customers</span>
-
-								<div class="number" id="myTargetElement1">@if(isset($user)){{$user}}@else 0 @endif</div>
-							</div>
-							<i class="livicon  pull-right" data-name="user" data-l="true" data-c="#fff"
-								data-hc="#fff" data-s="70"></i>
-						</div>
-					</div>
-				</div>
+	<div class="dash-stats">
+		<div class="stat-card stat-red">
+			<div>
+				<span class="stat-label">Total Customers</span>
+				<span class="stat-value" id="myTargetElement1">{{ $user ?? 0 }}</span>
 			</div>
+			<i class="fa fa-user stat-icon" aria-hidden="true"></i>
 		</div>
-
-		<div class="col-xs-12 margin_10 dash-stat animated fadeInRightBig">
-			<div class="lightbluebg no-radius">
-				<div class="panel-body squarebox square_boxs">
-					<div class="col-xs-12 pull-left nopadmar">
-						<div class="row">
-							<div class="square_box col-xs-7 pull-left">
-								<span>Total Reward Point</span>
-
-								<div class="number" id="myTargetElement4">@if(isset($total_redeem_point)){{$total_redeem_point}}@else 0 @endif</div>
-							</div>
-							<i class="livicon pull-right" data-name="users" data-l="true" data-c="#fff"
-								data-hc="#fff" data-s="70"></i>
-						</div>
-					</div>
-				</div>
+		<div class="stat-card stat-blue">
+			<div>
+				<span class="stat-label">Total Reward Point</span>
+				<span class="stat-value" id="myTargetElement4">{{ $total_redeem_point ?? 0 }}</span>
 			</div>
+			<i class="fa fa-gift stat-icon" aria-hidden="true"></i>
 		</div>
-
-		<div class="col-xs-12 margin_10 dash-stat animated fadeInLeftBig">
-			<div class="palebluecolorbg no-radius">
-				<div class="panel-body squarebox square_boxs">
-					<div class="col-xs-12 pull-left nopadmar">
-						<div class="row">
-							<div class="square_box col-xs-7 text-right">
-								<span>Total Qr Codes</span>
-
-								<div class="number" id="myTargetElement1">@if(isset($total_qrcode)){{$total_qrcode}}@else 0 @endif</div>
-							</div>
-							<i class="livicon  pull-right" data-name="desktop" data-l="true" data-c="#fff"
-								data-hc="#fff" data-s="70"></i>
-						</div>
-					</div>
-				</div>
+		<div class="stat-card stat-green">
+			<div>
+				<span class="stat-label">Total QR Codes</span>
+				<span class="stat-value" id="myTargetElement1">{{ $total_qrcode ?? 0 }}</span>
 			</div>
+			<i class="fa fa-qrcode stat-icon" aria-hidden="true"></i>
 		</div>
-
-		<div class="col-xs-12 margin_10 dash-stat animated fadeInDownBig">
-			<div class="goldbg no-radius">
-				<div class="panel-body squarebox square_boxs">
-					<div class="col-xs-12 pull-left nopadmar">
-						<div class="row">
-							<div class="square_box col-xs-7 pull-left">
-								<span>Total Points Earned </span>
-
-								<div class="number" id="myTargetElement3">@if(isset($total_earn_point)){{$total_earn_point}}@else 0 @endif</div>
-							</div>
-							<i class="livicon pull-right" data-name="box-add" data-l="true" data-c="#fff"
-								data-hc="#fff" data-s="70"></i>
-						</div>
-					</div>
-				</div>
+		<div class="stat-card stat-gold">
+			<div>
+				<span class="stat-label">Total Points Earned</span>
+				<span class="stat-value" id="myTargetElement3">{{ $total_earn_point ?? 0 }}</span>
 			</div>
+			<i class="fa fa-star stat-icon" aria-hidden="true"></i>
 		</div>
-
-		<div class="col-xs-12 margin_10 dash-stat animated fadeInRightBig">
-			<div class="palegreycolorbg no-radius">
-				<div class="panel-body squarebox square_boxs">
-					<div class="col-xs-12 pull-left nopadmar">
-						<div class="row">
-							<div class="square_box col-xs-7 pull-left">
-								<span>Total Redemption Points</span>
-
-								<div class="number" id="myTargetElement4">@if(isset($total_redeem_point_earned)){{$total_redeem_point_earned}}@else 0 @endif</div>
-							</div>
-							<i class="livicon pull-right" data-name="credit-card-out" data-l="true" data-c="#fff"
-								data-hc="#fff" data-s="70"></i>
-						</div>
-					</div>
-				</div>
+		<div class="stat-card stat-slate">
+			<div>
+				<span class="stat-label">Total Redemption Points</span>
+				<span class="stat-value" id="myTargetElement4">{{ $total_redeem_point_earned ?? 0 }}</span>
 			</div>
+			<i class="fa fa-exchange stat-icon" aria-hidden="true"></i>
 		</div>
-
-		<div class="col-xs-12 margin_10 dash-stat animated fadeInUpBig">
-			<div class="palepurplecolorbg no-radius">
-				<div class="panel-body squarebox square_boxs">
-					<div class="col-xs-12 pull-left nopadmar">
-						<div class="row">
-							<div class="square_box col-xs-7 pull-left">
-								<span>Total Balance Points</span>
-								<div class="number" id="myTargetElement2">@if(isset($balanceTotal)){{$balanceTotal}}@else 0 @endif</div>
-							</div>
-							<i class="livicon pull-right" data-name="briefcase" data-l="true" data-c="#fff"
-								data-hc="#fff" data-s="70"></i>
-						</div>
-					</div>
-				</div>
+		<div class="stat-card stat-violet">
+			<div>
+				<span class="stat-label">Total Balance Points</span>
+				<span class="stat-value" id="myTargetElement2">{{ $balanceTotal ?? 0 }}</span>
 			</div>
+			<i class="fa fa-briefcase stat-icon" aria-hidden="true"></i>
 		</div>
-
 	</div>
 
 	<div class="row ">
@@ -376,7 +831,7 @@ $privileges=json_decode($users->privileges,true);
 	</div>
 
 
-<div class=" clearfix"></div>
+	<div class=" clearfix"></div>
 	<div class="row dash-pair">
 		<div class="col-lg-6 col-md-6 col-sm-6">
 			<div class="reg-card cal-card">
@@ -391,7 +846,7 @@ $privileges=json_decode($users->privileges,true);
 				</div>
 				<div class="cal-body">
 					<div id='external-events'></div>
-<div id="calendar"></div>
+					<div id="calendar"></div>
 					<!-- Add activity -->
 					<div class="modal fade act-modal" id="myModal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel"
 						aria-hidden="true" data-backdrop="static">
@@ -416,7 +871,7 @@ $privileges=json_decode($users->privileges,true);
 											<div class="act-types">
 												@foreach(['primary' => 'Primary', 'success' => 'Success', 'info' => 'Info', 'warning' => 'Warning', 'danger' => 'Danger', 'default' => 'Default'] as $value => $text)
 												<label class="act-type act-{{ $value }}">
-													<input type="radio" name="event_type" value="{{ $value }}" @if($value == 'primary') checked @endif>
+													<input type="radio" name="event_type" value="{{ $value }}" @if($value=='primary' ) checked @endif>
 													<span><i></i>{{ $text }}</span>
 												</label>
 												@endforeach
@@ -445,7 +900,7 @@ $privileges=json_decode($users->privileges,true);
 								<div class="modal-body">
 									<div class="act-view" id="view-box">
 										<p class="act-name" id="view-name"></p>
-									<p class="reg-sub" id="view-date"></p>
+										<p class="reg-sub" id="view-date"></p>
 									</div>
 									<p class="act-error" id="view-error" role="alert"></p>
 								</div>
@@ -485,7 +940,7 @@ $privileges=json_decode($users->privileges,true);
 			</div>
 		</div>
 	</div>
-<div class="clearfix"></div>
+	<div class="clearfix"></div>
 
 </section>
 @endif
@@ -511,7 +966,14 @@ $privileges=json_decode($users->privileges,true);
 </script>
 <script>
 	$(function() {
-		var colors = { primary: '#418bca', success: '#01bc8c', info: '#5bc0de', warning: '#f89a14', danger: '#ef6f6c', 'default': '#a9b6bc' };
+		var colors = {
+			primary: '#418bca',
+			success: '#01bc8c',
+			info: '#5bc0de',
+			warning: '#f89a14',
+			danger: '#ef6f6c',
+			'default': '#a9b6bc'
+		};
 		var addUrl = "{{ route('add-activity') }}";
 		var deleteUrl = "{{ url('cpmin/delete-activity') }}";
 		var token = $('meta[name="_token"]').attr('content');
@@ -541,7 +1003,11 @@ $privileges=json_decode($users->privileges,true);
 		// dashboard.js has already built a calendar; replace it with this one
 		calendar.fullCalendar('destroy');
 		calendar.fullCalendar({
-			header: { left: 'prev,next today', center: 'title', right: 'month' },
+			header: {
+				left: 'prev,next today',
+				center: 'title',
+				right: 'month'
+			},
 			editable: false,
 			height: 450,
 			eventClick: function(event) {
@@ -563,7 +1029,12 @@ $privileges=json_decode($users->privileges,true);
 			var form = this;
 			var submit = $(form).find('[type=submit]').prop('disabled', true);
 			$('#act-error').text('');
-			$.ajax({ url: editingId ? updateUrl + '/' + editingId : addUrl, type: 'POST', data: $(form).serialize(), dataType: 'json' })
+			$.ajax({
+					url: editingId ? updateUrl + '/' + editingId : addUrl,
+					type: 'POST',
+					data: $(form).serialize(),
+					dataType: 'json'
+				})
 				.done(function(response) {
 					show(response.content);
 					form.reset();
@@ -578,7 +1049,11 @@ $privileges=json_decode($users->privileges,true);
 		});
 
 		function initDate() {
-			$('#event_date').datepicker({ format: 'mm/dd/yyyy', autoclose: true, todayHighlight: true });
+			$('#event_date').datepicker({
+				format: 'mm/dd/yyyy',
+				autoclose: true,
+				todayHighlight: true
+			});
 		}
 		initDate();
 
@@ -617,7 +1092,14 @@ $privileges=json_decode($users->privileges,true);
 		$('#delete-activity').on('click', function() {
 			if (!selected || !confirm('Delete this activity?')) return;
 			var button = $(this).prop('disabled', true);
-			$.ajax({ url: deleteUrl + '/' + selected.id, type: 'POST', data: { _token: token }, dataType: 'json' })
+			$.ajax({
+					url: deleteUrl + '/' + selected.id,
+					type: 'POST',
+					data: {
+						_token: token
+					},
+					dataType: 'json'
+				})
 				.done(function(response) {
 					show(response.content);
 					$('#viewActivity').modal('hide');
@@ -645,7 +1127,9 @@ $privileges=json_decode($users->privileges,true);
 
 		function post(path, data) {
 			fail('');
-			return $.post(base + '/' + path, $.extend({ _token: token }, data))
+			return $.post(base + '/' + path, $.extend({
+					_token: token
+				}, data))
 				.fail(function() {
 					fail('Could not save the change. Refresh the page and try again.');
 				});
@@ -653,15 +1137,22 @@ $privileges=json_decode($users->privileges,true);
 
 		function button(cls, icon, label) {
 			return $('<button type="button" class="todo-btn"></button>').addClass(cls)
-				.attr({ title: label, 'aria-label': label })
+				.attr({
+					title: label,
+					'aria-label': label
+				})
 				.append($('<span class="glyphicon"></span>').addClass(icon));
 		}
 
 		function render() {
 			var now = new Date();
-			var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+			var pad = function(n) {
+				return n < 10 ? '0' + n : '' + n;
+			};
 			var today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-			var open = $.grep(tasks, function(t) { return t.finished != 1; }).length;
+			var open = $.grep(tasks, function(t) {
+				return t.finished != 1;
+			}).length;
 
 			$('#todo-count').text(open + ' open');
 			list.empty();
@@ -688,7 +1179,9 @@ $privileges=json_decode($users->privileges,true);
 		list.on('change', 'input[type=checkbox]', function() {
 			var task = $(this).closest('li').data('task');
 			var finished = this.checked ? 1 : 0;
-			post(task.id + '/edit', { finished: finished }).done(function() {
+			post(task.id + '/edit', {
+				finished: finished
+			}).done(function() {
 				task.finished = finished;
 			}).always(render);
 		});
@@ -719,7 +1212,9 @@ $privileges=json_decode($users->privileges,true);
 				}
 				if (text === task.task_description) return render();
 				save.prop('disabled', true);
-				post(task.id + '/edit', { task_description: text }).done(function() {
+				post(task.id + '/edit', {
+					task_description: text
+				}).done(function() {
 					task.task_description = text;
 					render();
 				}).fail(function() {
@@ -752,7 +1247,12 @@ $privileges=json_decode($users->privileges,true);
 
 			fail('');
 			$.post(base + '/create', form.serialize()).done(function(id) {
-				tasks.unshift({ id: id, task_description: text, task_deadline: deadline, finished: 0 });
+				tasks.unshift({
+					id: id,
+					task_description: text,
+					task_deadline: deadline,
+					finished: 0
+				});
 				$('#task_description, #task_deadline').val('');
 				render();
 			}).fail(function() {
@@ -774,12 +1274,18 @@ $privileges=json_decode($users->privileges,true);
 	window.onload = function() {
 
 		var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-		var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+		var pad = function(n) {
+			return n < 10 ? '0' + n : '' + n;
+		};
 		var counts = {};
 		var chart = null;
 
 		function render(days) {
-			var labels = [], values = [], total = 0, peak = 0, peakLabel = '';
+			var labels = [],
+				values = [],
+				total = 0,
+				peak = 0,
+				peakLabel = '';
 			var today = new Date();
 
 			// every day in the period, so quiet days show as 0
@@ -832,8 +1338,12 @@ $privileges=json_decode($users->privileges,true);
 				options: {
 					responsive: true,
 					maintainAspectRatio: false,
-					legend: { display: false },
-					hover: { mode: 'label' },
+					legend: {
+						display: false
+					},
+					hover: {
+						mode: 'label'
+					},
 					tooltips: {
 						mode: 'label',
 						backgroundColor: '#23222e',
@@ -848,12 +1358,24 @@ $privileges=json_decode($users->privileges,true);
 					},
 					scales: {
 						xAxes: [{
-							gridLines: { display: false },
-							ticks: { fontColor: '#6b7080', fontSize: 11, maxRotation: 0, autoSkip: true, autoSkipPadding: 14 },
+							gridLines: {
+								display: false
+							},
+							ticks: {
+								fontColor: '#6b7080',
+								fontSize: 11,
+								maxRotation: 0,
+								autoSkip: true,
+								autoSkipPadding: 14
+							},
 							barPercentage: 0.7
 						}],
 						yAxes: [{
-							gridLines: { color: '#eef0f4', zeroLineColor: '#d9dce3', drawBorder: false },
+							gridLines: {
+								color: '#eef0f4',
+								zeroLineColor: '#d9dce3',
+								drawBorder: false
+							},
 							ticks: {
 								beginAtZero: true,
 								// whole numbers only
@@ -893,4 +1415,4 @@ $privileges=json_decode($users->privileges,true);
 	}
 </script>
 
-@stop
+@stop
